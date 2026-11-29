@@ -3,19 +3,24 @@
 
 const scenes = {}; // scene files register themselves here
 
-const WATER_KEY = "Space";   // HELD = water off, RELEASED = water on
+const WATER_KEY = "Space";   // HELD = water off, RELEASED = water on (Makey Makey)
+// Keyboard testing without hardware: true flips Space so HELD = water ON, released = water off.
+// Set back to false for the Makey Makey.
+const KEYBOARD_TEST = true;
 const SOAP_KEY = "ArrowUp";  // PRESSED = soap
 
-const MIN_WET = 2000; // ms
-const MAX_WET = 10000;
-const LATHER_TIME = 20000;
-const MAX_RINSE = 15000;
+const MIN_WET = 1500; // ms
+const MAX_WET = 8000;
+const LATHER_TIME = 10000;
+const MAX_RINSE = 8000;
 const DONE_TIMEOUT = 5000;
 const DEBOUNCE = 50; // ms a key must stay changed before it counts
 const WASTE_MAX = 15000; // ms of wasted water that counts as fully wasteful
+const GOOD_RINSE = 3000; // ms; visual cue only, not a state
 
 let state = "IDLE";
 let note = "";
+let noteTime = -Infinity; // when the last prompt-only error happened
 let waterHeld = true; // debounced; assumes the faucet is off when the sketch starts
 let soapDown = false; // debounced
 let waterRaw = true;  // latest reading from key events
@@ -125,17 +130,24 @@ function fire(ev) {
   let next = table[state][ev];
   if (typeof next === "function") next = next();
   if (next) enter(next, ev);
-  else if (errs[state] && errs[state][ev]) note = errs[state][ev];
+  else if (errs[state] && errs[state][ev]) {
+    note = errs[state][ev];
+    noteTime = millis(); // every wrong press counts, even if the note text is the same
+  }
 }
 
 // ---------- input (called from sketch.js) ----------
 
+// waterRaw = "faucet is off" (circuit closed). Restart the debounce clock only on a real change.
+function setWaterRaw(off) {
+  if (waterRaw === off) return;
+  waterRaw = off;
+  waterRawSince = millis();
+}
+
 function machineKeyDown(event) {
   if (event.code === "KeyR") resetAll();
-  if (event.code === WATER_KEY && !waterRaw) {
-    waterRaw = true;
-    waterRawSince = millis();
-  }
+  if (event.code === WATER_KEY) setWaterRaw(!KEYBOARD_TEST); // pressed
   if (event.code === SOAP_KEY && !soapRaw) {
     soapRaw = true;
     soapRawSince = millis();
@@ -143,10 +155,7 @@ function machineKeyDown(event) {
 }
 
 function machineKeyUp(event) {
-  if (event.code === WATER_KEY && waterRaw) {
-    waterRaw = false;
-    waterRawSince = millis();
-  }
+  if (event.code === WATER_KEY) setWaterRaw(KEYBOARD_TEST); // released
   if (event.code === SOAP_KEY && soapRaw) {
     soapRaw = false;
     soapRawSince = millis();
@@ -206,5 +215,6 @@ function snapshot() {
     isError: errorStates.includes(state),
     prompt: prompts[state],
     note,
+    noteAge: millis() - noteTime, // ms since the last wrong press (Infinity if none)
   };
 }

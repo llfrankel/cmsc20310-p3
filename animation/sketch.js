@@ -1,24 +1,33 @@
 // Glue: runs the machine, draws the active scene, then the shared UI.
-let current = "plant";
+let current = "pot";
+let showText = false;  // T toggles prompts
+let showDebug = true;  // D toggles the debug line
+
+// scenes draw in a fixed 640x480 space; the canvas fills the window and scales it up
+const BASE_W = 640;
+const BASE_H = 480;
 
 function setup() {
-  createCanvas(640, 480);
+  createCanvas(windowWidth, windowHeight);
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
 }
 
 function draw() {
   updateMachine();
   const s = snapshot();
+  const k = min(width / BASE_W, height / BASE_H);
+  push();
+  translate((width - BASE_W * k) / 2, (height - BASE_H * k) / 2); // center it
+  scale(k);
   scenes[current].draw(s);
   drawUI(s);
+  pop();
 }
 
 function keyPressed(event) {
-  // number keys switch scenes, in the order the scene files load
-  if (event.code.startsWith("Digit")) {
-    const names = Object.keys(scenes);
-    const pick = names[Number(event.code.slice(5)) - 1];
-    if (pick) current = pick;
-  }
   machineKeyDown(event);
   return false; // stop page scrolling
 }
@@ -37,22 +46,26 @@ function onStateEnter(prev, next) {
 function drawUI(s) {
   noStroke();
 
-  // debug line (bottom-left)
-  fill(0);
-  textAlign(LEFT, BOTTOM);
-  textSize(12);
-  text(`${s.state}   W = ${s.waterOn ? 1 : 0}   scene: ${current}`, 10, height - 8);
+  if (showDebug) {
+    fill(0);
+    textAlign(LEFT, BOTTOM);
+    textSize(12);
+    text(`${s.state}   W = ${s.waterOn ? 1 : 0}   scene: ${current}`, 10, BASE_H - 8);
+  }
+
+  if (!showText) return;
 
   // prompt
+  fill(0);
   textAlign(CENTER, CENTER);
   textSize(24);
-  text(s.prompt, 40, 15, width - 80, 60);
+  text(s.prompt, 40, 15, BASE_W - 80, 60);
 
   // error note
   if (s.note) {
     textSize(18);
     fill(192, 57, 43);
-    text(s.note, 40, 75, width - 80, 40);
+    text(s.note, 40, 75, BASE_W - 80, 40);
   }
 
   // countdown

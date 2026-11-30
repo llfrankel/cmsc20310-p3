@@ -1,25 +1,26 @@
-// HUD pieces: fishbowl water tank (+ pipe to the faucet), countdown timer, sink, grime fog, end card.
+// HUD pieces: rain cloud water supply (+ funnel and pipe to the faucet), countdown timer, sink, grime fog, end card.
 
-const BOWL = { x: 215, y: 300, r: 135 };
 const TIMER = { x: 1385, y: 245, r: 118 };
 
-// ---------- fishbowl: the water you use comes out of the fish's bowl ----------
-const fish = { x: 215, y: 330, dir: 1, level: 1 };
-const PEBBLES = [[-80, '#E57373'], [-40, '#81C784'], [10, '#FFD54F'], [55, '#64B5F6'], [90, '#BA68C8']];
+// ---------- rain cloud: the faucet's water comes from Drizzle the cloud ----------
+// Running the faucet makes the cloud rain into a funnel -> pipe -> faucet, so it shrinks and gets sad.
+const CLOUD = { x: 230, y: 120 };
+const FUNNEL = { x: 230, y: 250 };
+const cloud = { level: 1 };
+let rain = [];
 
 function waterLeft() { return Math.max(0, 1 - waterMs / CONFIG.WATER_TANK_MS); }
 
 function drawPipe(t) {
   const ctx = drawingContext;
-  const pts = [[BOWL.x + BOWL.r - 10, BOWL.y + 45], [470, BOWL.y + 45], [470, SPOUT.y - 58], [SPOUT.x - 215, SPOUT.y - 58]];
+  const pts = [[FUNNEL.x, FUNNEL.y + 30], [FUNNEL.x, FUNNEL.y + 60], [470, FUNNEL.y + 60], [470, SPOUT.y - 58], [SPOUT.x - 215, SPOUT.y - 58]];
   const path = () => { ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); };
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   path(); ctx.strokeStyle = '#7E8E9C'; ctx.lineWidth = 30; ctx.stroke();
   path(); ctx.strokeStyle = '#C9D4DD'; ctx.lineWidth = 22; ctx.stroke();
-  if (machine.water && fish.level > 0.01) {
-    // water dashes flowing from the bowl to the faucet
+  if (machine.water && cloud.level > 0.01) {
     path();
     ctx.setLineDash([18, 22]);
     ctx.lineDashOffset = -t * 160;
@@ -28,127 +29,82 @@ function drawPipe(t) {
     ctx.stroke();
   }
   ctx.restore();
-}
 
-function drawFishbowl(t) {
-  const B = BOWL, R = B.r;
-  const target = waterLeft();
-  // drains right away, refills slowly between washes
-  fish.level += (target - fish.level) * (target < fish.level ? 0.25 : 0.012);
-  const lvl = fish.level;
-  const top = B.y - R * 0.68, bottom = B.y + R - 6;
-  const surf = bottom - lvl * (bottom - top);
-  const ctx = drawingContext;
-
-  // shadow + glass
+  // funnel that catches the rain
+  strokeHex('#7E8E9C');
+  strokeWeight(4);
+  fillHex('#C9D4DD');
+  quad(FUNNEL.x - 55, FUNNEL.y - 20, FUNNEL.x + 55, FUNNEL.y - 20, FUNNEL.x + 14, FUNNEL.y + 32, FUNNEL.x - 14, FUNNEL.y + 32);
   noStroke();
-  fill(0, 0, 0, 28);
-  ellipse(B.x, B.y + R + 14, R * 1.5, 24);
   fill(255, 255, 255, 140);
-  circle(B.x, B.y, R * 2);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(B.x, B.y, R - 5, 0, Math.PI * 2);
-  ctx.clip();
-
-  // water with a wavy surface (choppier while the faucet runs)
-  if (lvl > 0.005) {
-    noStroke();
-    fillHex(lvl < 0.3 ? '#90CAE6' : WATER, 205);
-    const amp = machine.water ? 6 : 2.5;
-    beginShape();
-    vertex(B.x - R, bottom + 20);
-    for (let x = B.x - R; x <= B.x + R; x += 10) vertex(x, surf + Math.sin(x * 0.06 + t * (machine.water ? 6 : 2)) * amp);
-    vertex(B.x + R, bottom + 20);
-    endShape(CLOSE);
-    fill(255, 255, 255, 70);
-    rect(B.x - R, surf + 6, R * 2, 6);
-  }
-  // sand, pebbles, seaweed
-  noStroke();
-  fillHex('#F3D9A4');
-  ellipse(B.x, bottom + 8, R * 2.1, 70);
-  for (const [dx, c] of PEBBLES) { fillHex(c); ellipse(B.x + dx, bottom - 12, 20, 14); }
-  noFill();
-  strokeHex('#43A047');
-  strokeWeight(9);
-  for (const sx of [-55, 70]) {
-    beginShape();
-    for (let i = 0; i <= 6; i++) {
-      const sway = lvl > 0.05 ? Math.sin(t * 2 + i * 0.7 + sx) * 5 * (i / 6) : 0;
-      vertex(B.x + sx + sway, bottom - 14 - i * (lvl > 0.05 ? 15 : 6));
-    }
-    endShape();
-  }
-  drawFish(t, surf, bottom);
-  ctx.restore();
-
-  // glass outline with an opening at the top, rim and shine
-  noFill();
-  strokeHex('#8CCFF0');
-  strokeWeight(6);
-  arc(B.x, B.y, R * 2, R * 2, -HALF_PI + 0.72, PI + HALF_PI - 0.72);
-  strokeHex('#B9E3F8');
-  strokeWeight(10);
-  const rimY = B.y - R * Math.cos(0.72), rimW = R * Math.sin(0.72);
-  line(B.x - rimW - 6, rimY, B.x + rimW + 6, rimY);
-  strokeHex('#FFFFFF', 170);
-  strokeWeight(8);
-  arc(B.x, B.y, R * 2 - 44, R * 2 - 44, PI * 1.08, PI * 1.38);
+  rect(FUNNEL.x - 44, FUNNEL.y - 14, 70, 6, 3);
 }
 
-function drawFish(t, surf, bottom) {
-  const B = BOWL, R = B.r;
-  const lvl = fish.level;
-  const stranded = lvl < 0.12;
-  const mood = stranded ? 'gasp' : (machine.water || lvl < 0.35) ? 'worried' : 'happy';
-  const speed = mood === 'happy' ? 45 : 120;
-  const dt = Math.min(deltaTime, 100) / 1000;
+function drawCloud(t) {
+  const target = waterLeft();
+  // shrinks right away, puffs back up slowly between washes
+  cloud.level += (target - cloud.level) * (target < cloud.level ? 0.25 : 0.012);
+  const lvl = cloud.level;
+  const raining = machine.water && lvl > 0.01;
+  const s = 0.4 + 0.6 * lvl;
+  const shake = raining ? Math.sin(t * 30) * 2 : 0;
+  const bob = Math.sin(t * 1.6) * 6;
 
-  let ty = stranded ? bottom - 26 : constrain((surf + bottom) / 2, surf + 34, bottom - 34);
-  fish.y += (ty - fish.y) * 0.08;
-  const half = Math.sqrt(Math.max(0, R * R - (fish.y - B.y) ** 2)) - 45;
-  if (!stranded) {
-    fish.x += fish.dir * speed * dt;
-    if (fish.x > B.x + half) { fish.x = B.x + half; fish.dir = -1; }
-    if (fish.x < B.x - half) { fish.x = B.x - half; fish.dir = 1; }
+  // rain falling into the funnel
+  if (raining && frameCount % 2 === 0) {
+    rain.push({ x: CLOUD.x + random(-60, 60) * s, y: CLOUD.y + 40 * s, vy: random(6, 9) });
   }
-  push();
-  translate(fish.x, fish.y + (stranded ? 0 : Math.sin(t * 3) * 4));
-  if (stranded) rotate(Math.sin(t * 14) * 0.35 + 0.3);    // flopping
-  scale(fish.dir, 1);
-  const wag = Math.sin(t * (mood === 'happy' ? 6 : 16)) * 8;
   noStroke();
-  fillHex('#FF8A3D');
-  triangle(-30, 0, -58, -20 + wag, -58, 20 + wag);           // tail
-  fillHex('#FF7043');
-  triangle(-2, -20, 14, -34, 18, -16);                        // top fin
-  fillHex('#FFA25E');
-  ellipse(0, 0, 76, 50);                                      // body
-  fill(255, 255, 255, 90);
-  ellipse(6, -10, 34, 12);
-  // eye
-  fill(255);
-  circle(16, -6, mood === 'happy' ? 18 : 22);
-  fillHex(INK);
-  circle(18, -6, mood === 'happy' ? 8 : 6);
+  for (const d of rain) {
+    d.y += d.vy;
+    d.x += (FUNNEL.x - d.x) * 0.04;     // funnel pulls the drops in
+    fillHex(WATER, 220);
+    ellipse(d.x, d.y, 8, 16);
+  }
+  rain = rain.filter(d => d.y < FUNNEL.y);
+
+  push();
+  translate(CLOUD.x + shake, CLOUD.y + bob);
+  scale(s);
+  // cloud body: white when full, grey and gloomy when nearly empty
+  const body = mixHex('#B7C3CC', '#FFFFFF', Math.min(1, lvl * 1.4));
+  noStroke();
+  fill(0, 0, 0, 18);
+  ellipse(0, 62, 200, 26);
+  drawingContext.fillStyle = body;
+  strokeHex('#A9C7DA');
+  strokeWeight(5);
+  for (const [cx, cy, r] of [[-62, 10, 70], [62, 12, 66], [-20, -28, 82], [32, -20, 74], [0, 22, 92]]) circle(cx, cy, r * 1.5);
+  noStroke();
+  for (const [cx, cy, r] of [[-62, 10, 70], [62, 12, 66], [-20, -28, 82], [32, -20, 74], [0, 22, 92]]) circle(cx, cy, r * 1.5 - 6);
+  fill(255, 255, 255, 150);
+  ellipse(-30, -45, 50, 16);
+
   // face
+  const mood = lvl < 0.3 ? 'sad' : raining ? 'worried' : 'happy';
+  fillHex(INK);
+  if (mood === 'happy' && t % 4 < 0.12) { rect(-36, 2, 22, 5, 3); rect(14, 2, 22, 5, 3); }
+  else { ellipse(-25, 4, 15, mood === 'happy' ? 19 : 22); ellipse(25, 4, 15, mood === 'happy' ? 19 : 22); }
+  fill(255);
+  circle(-22, 0, 5);
+  circle(28, 0, 5);
+  fill(255, 140, 170, 120);
+  ellipse(-45, 22, 20, 11);
+  ellipse(45, 22, 20, 11);
   strokeHex(INK);
-  strokeWeight(3);
+  strokeWeight(4);
   noFill();
-  if (mood === 'happy') arc(26, 8, 12, 9, 0.2, PI - 0.2);
-  else if (mood === 'worried') { line(9, -20, 23, -16); arc(27, 12, 10, 8, PI + 0.3, TWO_PI - 0.3); }
-  else { noStroke(); fillHex(INK); ellipse(30, 8, 9, 11); }
-  if (mood !== 'happy') {                                     // sweat drop
+  if (mood === 'happy') arc(0, 20, 30, 20, 0.15, PI - 0.15);
+  else if (mood === 'worried') { line(-36, -10, -16, -17); line(36, -10, 16, -17); ellipse(0, 28, 12, 14); }
+  else {
+    arc(0, 34, 30, 18, PI + 0.2, TWO_PI - 0.2);
     noStroke();
-    fillHex('#9AD7F5');
-    ellipse(-2, -30 + (t * 30) % 10, 8, 12);
+    fillHex(WATER);
+    ellipse(-27, 22 + (t * 40) % 24, 8, 12);   // tear
   }
   pop();
-  if (mood === 'happy' && lvl > 0.2 && frameCount % 40 === 0) {
-    particles.push({ x: fish.x + fish.dir * 34, y: fish.y - 6, vx: 0, vy: -1.2, g: -0.01, life: 0, max: 50, r: 5, col: '#FFFFFF', shape: 'bubble' });
-  }
+
+  if (!raining && lvl > 0.9 && frameCount % 50 === 0) burst(CLOUD.x + random(-70, 70), CLOUD.y + random(-50, 20), '#FFE082', 1, 'star');
 }
 
 // ---------- countdown timer ----------

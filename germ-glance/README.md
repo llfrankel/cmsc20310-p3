@@ -8,9 +8,9 @@ and focuses on **duration** and **water use**, readable without looking closely 
 - **Whole screen = progress**: starts grimy green, gets cleaner as you scrub; thin full-width bar at the bottom.
 - **Implied next action**: the faucet or soap you should touch glows; the wrong one flashes red with a bonk.
 - **Countdown timer** (top right): 20 tick marks + ring; pause bars when frozen, green check when done.
-- **Fishbowl water tank** (top left): a pipe runs from the fish's bowl to the faucet, so running water
-  visibly drains the bowl. The fish gets worried while water runs and flops on the sand if it runs dry;
-  the bowl refills slowly between washes. End screen: germs blasted + up to 3 water drops.
+- **Drizzle the rain cloud** (top left) is the water supply: running the faucet makes the cloud rain into a
+  funnel -> pipe -> faucet, so it visibly shrinks, turns grey and gets sad. Water off = happy, and it
+  slowly puffs back up between washes. End screen: germs blasted + up to 3 water drops.
 
 Keys: hold Space = water, tap ↑ = soap, `0` debug, `m` mute. Shared code loads from `../kids-guide/`.
-Timings/thresholds in `config.js`; game tuning at the top of `sketch.js`; song in `music.js`; fishbowl/timer/sink in `hud.js`.
+Timings/thresholds in `config.js`; game tuning at the top of `sketch.js`; song in `music.js`; cloud/timer/sink in `hud.js`.

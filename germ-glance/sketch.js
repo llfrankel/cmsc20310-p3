@@ -165,7 +165,7 @@ function draw() {
   drawPipe(t);
   drawFaucetIcon(st, t);
   drawSoapIcon(st, t);
-  drawFishbowl(t);
+  drawCloud(t);
   drawTimer(st, t);
   if (st === 'DONE') drawDoneCard(t);
 

@@ -1,4 +1,4 @@
-// Adapter: lets the animation scenes (animation/scenes/*.js) run on Skyler's machine.
+// Adapter: lets the animation scenes (scenes/*.js) run on Skyler's machine.
 // Load after config.js, sensors.js, machine.js and before the scene files.
 // Skyler's files are untouched by this; it only reads their globals.
 
@@ -63,7 +63,7 @@ function updateAll() {
     }
 }
 
-// Read-only view for the scenes (same shape as animation/core/machine.js).
+// Read-only view for the scenes. Scenes read only this; they never change machine state.
 function snapshot() {
     // wetting/rinsing progress counts only time with hands under the water
     let t = timeInState();

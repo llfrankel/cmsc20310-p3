@@ -33,6 +33,39 @@
 
 5. Keep the terminal running while using the application.
 
+## Running the Animation
+
+With the server running, open:
+
+http://localhost:8080/app/scenes.html
+
+This runs the same state machine as the debugger, drawn as a scene
+(`app/scenes/rocket.js` by default; set `current` in `app/scenes-sketch.js` to `"pot"` for the other one).
+
+Keyboard mode controls on this page (one key per action):
+
+| Key | Meaning |
+|---|---|
+| Space (hold) | Water on, hands under (normal wash) |
+| W (hold) | Water on, no hands (wasting) |
+| Up Arrow | Soap |
+| R | Reset |
+
+In Makey Makey mode (`KEYBOARD_TEST = false`) the page uses the sensor keys below.
+At the end of each wash, the browser console logs water used, wasted, and efficiency.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `app/config.js` | Keys, timings, display size |
+| `app/sensors.js` | Key input + debounce |
+| `app/machine.js` | Handwashing state machine |
+| `app/sketch.js` | Text debugger (`/app/`) |
+| `app/adapter.js` | Bridges the machine to the scenes (`snapshot()`, wrong-soap, waste, keyboard layout) |
+| `app/scenes-sketch.js` | Draw loop for `scenes.html` |
+| `app/scenes/*.js` | Scenes (rocket, pot) |
+
 ## Debugger Controls
 
 Keyboard testing mode can be enabled or disabled in `app/config.js` by changing `KEYBOARD_TEST`.

@@ -31,14 +31,13 @@ scenes.pot = {
   // ---------- what to show ----------
 
   isWaste(s) {
-    if (s.wasting !== undefined) return s.wasting; // adapter: includes water with no hands
-    return s.waterOn && wasteStates.includes(s.state);
+    return s.wasting; // includes water running with no hands
   },
 
   // 0..1 how bad the current waste is (grows with time in the waste state, then caps)
   escalation(s) {
     if (!this.isWaste(s)) return 0;
-    return min(1, (s.wastingMs ?? s.t) / this.ESCALATE);
+    return min(1, s.wastingMs / this.ESCALATE);
   },
 
   isGood(s) {

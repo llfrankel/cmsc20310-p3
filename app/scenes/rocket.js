@@ -45,11 +45,9 @@ scenes.rocket = {
     return "moon"; // LATHER_DONE, RINSING, LONG_RINSE, DONE
   },
 
-  // 0..1 how bad the current waste is. Uses s.wasting / s.wastingMs when the machine
-  // provides them (app/adapter.js: includes water running with no hands), else waste states.
+  // 0..1 how bad the current waste is (includes water running with no hands; see adapter.js)
   escalation(s) {
-    if (s.wasting !== undefined) return s.wasting ? max(0.01, min(1, s.wastingMs / this.ESCALATE)) : 0;
-    return s.waterOn && wasteStates.includes(s.state) ? min(1, s.t / this.ESCALATE) : 0;
+    return s.wasting ? max(0.01, min(1, s.wastingMs / this.ESCALATE)) : 0;
   },
 
   isGood(s) {
@@ -144,7 +142,7 @@ scenes.rocket = {
     this.fuel += (this.fuelTarget(s) - this.fuel) * 0.08;
     this.lift += (this.liftTarget(s) - this.lift) * 0.08;
     this.flash *= 0.9;
-    const missing = s.waterOn && s.hands === false; // old machine has no hands field: always "hands"
+    const missing = s.waterOn && !s.hands;
     this.aim += ((missing ? 1 : 0) - this.aim) * 0.1;
     this.puddle = constrain(this.puddle + (missing ? 0.006 : -0.004), 0, 1);
 

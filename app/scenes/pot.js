@@ -4,7 +4,7 @@
 //   good amount      -> beaming face + green sky, held as long as the amount is right
 //   too much water   -> unhappy shivering face, sky darkens, rain gets heavier (caps at ~5 s)
 //   scrub done       -> grin + hop, flower opens
-//   rinse            -> same as wetting: thirsty until GOOD_RINSE_TIME, then the beaming face
+//   rinse            -> same as wetting: thirsty until MIN_RINSE_TIME, then the beaming face
 const potScene = {
   w: 640, // designed for 640 wide; sketch centers it
   P: { X: 320, TOP: 255, BOT: 430, TW: 150, BW: 110 }, // pot: center x, top/bottom y, half-widths
@@ -42,7 +42,7 @@ const potScene = {
 
   isGood(s) {
     return (s.state === "WETTING" && s.t >= MIN_WET_TIME) ||
-           (s.state === "RINSING" && s.t >= GOOD_RINSE_TIME);
+           (s.state === "RINSING" && s.t >= MIN_RINSE_TIME);
   },
 
   expression(s) {
@@ -53,7 +53,7 @@ const potScene = {
       case "SHORT_WET":
       case "NO_WATER": return "thirsty";
       case "RINSING": return "thirsty"; // too little rinse so far
-      case "LATHER_DONE": return "grin";
+      case "LATHER_DONE": return s.rinseMs > 0 ? "thirsty" : "grin"; // stopped rinsing too early
       default: return "neutral"; // IDLE, READY_SOAP, LATHERING
     }
   },

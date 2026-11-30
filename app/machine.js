@@ -2,7 +2,7 @@
 // Current handwashing state
 let state = "IDLE";
 
-// true: DONE returns to IDLE after DONE_TIME on its own.
+// true: DONE returns to IDLE after DONE_TIME, or starts a new wash when the water turns on.
 // The animation page sets this false so DONE stays until the reset key.
 let autoReset = true;
 
@@ -358,7 +358,8 @@ function updateMachine() {
 
         case "DONE":
 
-            if (waterOn) {
+            // With autoReset off (animation page), only the reset key leaves DONE
+            if (autoReset && waterOn) {
                 resetTimers();
 
                 changeState("WETTING");
@@ -429,6 +430,7 @@ function snapshot() {
         growth: Math.min(1, latherTime() / LATHER_TIME),
         waterOn: W,
         hands: H,
+        rinseMs: rinseTime, // total rinse so far (hands under), kept across stops
         note: note,
         noteAge: millis() - noteTime,
         wasting: wastingSince !== null,

@@ -10,7 +10,7 @@ const BASE_H = DISPLAY_HEIGHT;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
-  autoReset = false; // stay on DONE (flag up) until R, or water on for a new wash
+  autoReset = false; // stay on DONE (flag up) until R; no other key restarts
   stateStart = millis();
   lastUpdate = millis();
 }

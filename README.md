@@ -72,6 +72,16 @@ R still resets on the animation page.
 
 At the end of each wash, the browser console logs water used, wasted, and efficiency.
 
+## Wash Rules
+
+Timings are in `app/config.js`.
+
+- **Wetting:** at least `MIN_WET_TIME` (2 s) with hands under the water, added up across tries. After `MAX_WET_TIME` it counts as too much.
+- **Scrubbing:** `LATHER_TIME` (20 s) with the water off. Extra soap is ignored; progress never goes back.
+- **Rinsing:** at least `MIN_RINSE_TIME` (3 s) with hands under the water, added up across tries. Turning the water off before that goes back to waiting for a rinse (`LATHER_DONE`). After `MAX_RINSE_TIME` it counts as too much.
+- **Waste:** water running in a "too much" state, or with no hands under it. On screen, no-hands water shows as waste after `HANDS_GRACE_TIME` (1 s); the logged totals count all of it.
+- **Done:** the debugger returns to `IDLE` after `DONE_TIME` or when the water turns on. The animation page stays on `DONE` until R is pressed.
+
 ## Files
 
 | File | Purpose |

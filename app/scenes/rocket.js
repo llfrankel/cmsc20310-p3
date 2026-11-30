@@ -6,7 +6,7 @@
 //   pad:    a water stream pours into the rocket's tank (to the line = good; too much spills over the top).
 //           With no hands under the water (s.hands === false), the stream misses and pours onto the ground.
 //   flight: scrubbing flies the rocket from Earth (left) to the moon (right); its position is the 20 s timer
-//   moon:   rinse = landing burn; it lands softly whenever the water goes off (no penalty);
+//   moon:   rinse = landing burn; it touches down at MIN_RINSE_TIME (stopping early leaves it hovering);
 //           water left running too long kicks up a dust storm
 const rocketScene = {
   X: 400,          // rocket center x (scene is 800 x 480)
@@ -35,6 +35,7 @@ const rocketScene = {
   arrivedAt: -Infinity, // millis() when the rocket reached the moon
   lastMode: "",
   stars: null,
+  starSpeed: 0,  // px per frame the stars drift left during the flight
 
   padStates: ["IDLE", "NO_WATER", "WETTING", "SHORT_WET", "LONG_WET", "READY_SOAP", "NO_SOAP"],
   flightStates: ["LATHERING", "SHORT_LATHER"],
@@ -52,7 +53,7 @@ const rocketScene = {
 
   isGood(s) {
     return (s.state === "WETTING" && s.t >= MIN_WET_TIME) ||
-           (s.state === "RINSING" && s.t >= GOOD_RINSE_TIME) ||
+           (s.state === "RINSING" && s.t >= MIN_RINSE_TIME) ||
            s.state === "DONE";
   },
 
@@ -66,7 +67,7 @@ const rocketScene = {
   overGood(s) {
     const H = this.GREEN_HOLD;
     if (s.state === "WETTING") return constrain((s.t - MIN_WET_TIME - H) / (MAX_WET_TIME - MIN_WET_TIME - H), 0, 1);
-    if (s.state === "RINSING") return constrain((s.t - GOOD_RINSE_TIME - H) / (MAX_RINSE_TIME - GOOD_RINSE_TIME - H), 0, 1);
+    if (s.state === "RINSING") return constrain((s.t - MIN_RINSE_TIME - H) / (MAX_RINSE_TIME - MIN_RINSE_TIME - H), 0, 1);
     return 0; // DONE stays green
   },
 
@@ -80,7 +81,7 @@ const rocketScene = {
     if (nope >= 0) return color(200, 160, 245); // lavender: distinct from the orange "getting to be too much"
     if (esc > 0) return lerpColor(color(235, 110, 100), color(150, 25, 35), esc);
     if (this.isGood(s)) return this.goodColor(this.overGood(s));
-    if (["WETTING", "SHORT_WET", "NO_WATER"].includes(s.state)) return color(245, 205, 160);
+    if (this.notEnough(s)) return color(245, 205, 160);
     if (s.state === "LATHER_DONE" && millis() - this.arrivedAt < 1200) return color(250, 215, 110); // "made it!"
     if (this.mode(s) !== "pad") return color(25, 30, 70); // space
     return color(175, 200, 230); // calm sky: IDLE, READY_SOAP
@@ -108,10 +109,19 @@ const rocketScene = {
     }
   },
 
+  // landing follows the rinse: touchdown exactly at MIN_RINSE_TIME; stopping early holds it in the air
   liftTarget(s) {
-    if (s.state === "LATHER_DONE") return this.HOVER;
-    if (s.state === "RINSING") return this.HOVER * (1 - min(1, s.t / GOOD_RINSE_TIME));
+    if (s.state === "LATHER_DONE" || s.state === "RINSING") {
+      return this.HOVER * (1 - min(1, s.rinseMs / MIN_RINSE_TIME));
+    }
     return 0;
+  },
+
+  // "not enough water yet": wetting under the minimum, or a rinse that hasn't reached it
+  notEnough(s) {
+    if (["WETTING", "SHORT_WET", "NO_WATER"].includes(s.state)) return true;
+    if (s.state === "RINSING") return s.t < MIN_RINSE_TIME;
+    return s.state === "LATHER_DONE" && s.rinseMs > 0; // stopped rinsing too early
   },
 
   // ---------- frame ----------
@@ -147,7 +157,10 @@ const rocketScene = {
     this.puddle = constrain(this.puddle + (missing ? 0.006 : -0.004), 0, 1);
 
     background(this.sky);
-    this.drawStars(mode);
+    // stars drift past only while the rocket is actually flying (not stopped mid-trip)
+    const flying = s.state === "LATHERING";
+    this.starSpeed += ((flying ? 3 : 0) - this.starSpeed) * 0.1;
+    this.drawStars();
 
     // shake: waste escalates it; wrong soap press is a short sputter
     let dx = 0;
@@ -195,19 +208,15 @@ const rocketScene = {
 
   // ---------- background pieces ----------
 
-  drawStars(mode) {
+  drawStars() {
     const dark = (red(this.sky) + green(this.sky) + blue(this.sky)) / 3 < 120;
     if (!dark) return;
     noStroke();
     fill(255, 230);
     for (const st of this.stars) {
-      if (mode === "flight") {
-        st.x -= 3; // drifting past = moving
-        if (st.x < -160) { st.x = 960; st.y = random(0, 480); }
-        circle(st.x, st.y, st.r);
-      } else {
-        circle(st.x, st.y, st.r);
-      }
+      st.x -= this.starSpeed; // drifting past = moving
+      if (st.x < -160) { st.x = 960; st.y = random(0, 480); }
+      circle(st.x, st.y, st.r);
     }
   },
 
@@ -262,7 +271,7 @@ const rocketScene = {
   // No hands: it falls short and splashes into a puddle on the ground.
   drawHose(s, dx) {
     const src = { x: -20, y: 110 };
-    const into = { x: this.X - this.BODY_W / 2 + dx, y: this.BODY_TOP + 40 };
+    const into = { x: this.X - this.BODY_W / 2 + dx, y: this.BODY_TOP + 115 }; // below the face
     const miss = { x: this.X - 200, y: this.BASE };
 
     if (this.puddle > 0.01) {
@@ -323,11 +332,8 @@ const rocketScene = {
     fill(220, 60, 60);
     triangle(X - hw, top + 6, X + hw, top + 6, X, top - 80);
 
-    // porthole
-    fill(60, 70, 110);
-    circle(X, top + 42, 44);
-    fill(150, 200, 240);
-    circle(X, top + 42, 32);
+    // face (above the fuel line), shows the stage
+    this.drawFace(X, top + 32, this.faceExpr(s));
 
     // alarm light on the nose while wasting
     if (this.escalation(s) > 0 && millis() % 500 < 250) {
@@ -336,6 +342,93 @@ const rocketScene = {
       fill(255, 200, 200);
       circle(X, top - 30, 14);
     }
+  },
+
+  // which face to make right now
+  faceExpr(s) {
+    if (this.nopeAge(s) >= 0) return "nope";
+    if (this.escalation(s) > 0) return "worried";
+    if (s.state === "LATHER_DONE" && millis() - this.arrivedAt < 1500) return "grin"; // made it!
+    if (this.isGood(s)) {
+      // past the line it starts to worry, in step with the green -> orange sky
+      const over = this.overGood(s);
+      if (over >= 0.6) return "worried";
+      if (over > 0) return "uneasy";
+      return "happy";
+    }
+    if (this.notEnough(s)) return "hopeful";
+    return "neutral"; // IDLE, READY_SOAP, flying, waiting to land
+  },
+
+  // face centered at (x, y): eyes at y, mouth below. Sized for the 120 px body.
+  drawFace(x, y, expr) {
+    const ink = color(50, 40, 60);
+    const ey = y, my = y + 30, gap = 22;
+    const blink = millis() % 3400 < 120;
+    const look = expr === "hopeful" ? { x: -0.6, y: -0.8 } : { x: 0, y: 0 }; // up toward the water
+
+    for (const side of [-1, 1]) {
+      const ex = x + side * gap;
+      noFill();
+      stroke(ink);
+      strokeWeight(4);
+      if (expr === "happy" || expr === "grin") {          // ^ ^
+        arc(ex, ey + 5, 22, 20, PI + 0.25, TWO_PI - 0.25);
+      } else if (expr === "worried") {                     // > <
+        line(ex - side * 8, ey - 7, ex + side * 7, ey);
+        line(ex + side * 7, ey, ex - side * 8, ey + 7);
+      } else if (expr === "nope") {                        // flat, unimpressed
+        line(ex - 9, ey + 2, ex + 9, ey + 2);
+        line(ex - 9, ey - 10 + side * 3, ex + 9, ey - 10 - side * 3);
+      } else if (blink && expr !== "uneasy") {
+        line(ex - 8, ey, ex + 8, ey);
+      } else {                                             // round eyes
+        noStroke();
+        fill(255);
+        ellipse(ex, ey, 22, 26);
+        fill(ink);
+        circle(ex + look.x * 4, ey + look.y * 5, 13);
+        fill(255);
+        circle(ex + look.x * 4 - 3, ey + look.y * 5 - 3, 4);
+        if (expr === "uneasy") {                           // brows raised in the middle
+          stroke(ink);
+          strokeWeight(4);
+          line(ex - side * 10, ey - 16, ex + side * 6, ey - 21);
+          noStroke();
+        }
+      }
+      noStroke();
+      if (expr === "happy" || expr === "grin") {           // cheeks
+        fill(245, 130, 140, 170);
+        ellipse(ex + side * 11, ey + 15, 16, 10);
+      }
+    }
+
+    noStroke();
+    if (expr === "happy") {
+      fill(ink); arc(x, my - 7, 32, 26, 0, PI, CHORD);
+    } else if (expr === "grin") {
+      fill(ink); arc(x, my - 9, 44, 36, 0, PI, CHORD);
+      fill(235, 100, 110); arc(x, my + 3, 22, 12, 0, PI, CHORD);
+    } else if (expr === "hopeful") {
+      fill(ink); ellipse(x, my - 2, 12, 14);
+    } else if (expr === "worried") {
+      noFill(); stroke(ink); strokeWeight(4);
+      arc(x, my + 7, 26, 18, PI + 0.3, TWO_PI - 0.3);       // frown
+      noStroke(); fill(120, 190, 245);
+      ellipse(x + gap + 16, ey - 6 + (millis() / 8) % 18, 8, 12); // sweat drop
+    } else if (expr === "uneasy") {
+      noFill(); stroke(ink); strokeWeight(4);
+      arc(x - 6, my - 3, 12, 8, PI, TWO_PI);                // wavy "eek" mouth
+      arc(x + 6, my - 3, 12, 8, 0, PI);
+    } else if (expr === "nope") {
+      noFill(); stroke(ink); strokeWeight(4);
+      line(x - 10, my, x + 10, my - 3);
+    } else {
+      noFill(); stroke(ink); strokeWeight(4);
+      arc(x, my - 5, 20, 12, 0.3, PI - 0.3);               // small smile
+    }
+    noStroke();
   },
 
   drawFlame(dx, dy, k) {

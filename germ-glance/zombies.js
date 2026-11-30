@@ -22,7 +22,7 @@ class Zombie {
   update(dt) {
     const dx = this.target.x - this.x, dy = this.target.y - this.y;
     const d = Math.hypot(dx, dy);
-    if (d > SHIELD_R + this.r) { this.x += (dx / d) * this.speed * dt; this.y += (dy / d) * this.speed * dt; }
+    if (d > (this.stopR ?? SHIELD_R + this.r)) { this.x += (dx / d) * this.speed * dt; this.y += (dy / d) * this.speed * dt; }
     this.walk += dt;
     this.flash = Math.max(0, this.flash - dt);
   }

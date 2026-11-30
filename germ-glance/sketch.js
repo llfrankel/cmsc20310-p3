@@ -63,14 +63,23 @@ function jumpFromUrl() {
 }
 
 // ---------- zombies wandering around when nobody is washing ----------
-function wanderTarget() { return { x: random(440, VW - 440), y: random(330, 600) }; }
+// each idle zombie floats around its own home spot, spread over a grid so they don't clump
+function wanderTarget(z) {
+  return { x: z.home.x + random(-90, 90), y: z.home.y + random(-60, 60) };
+}
 
 function spawnWanderers(n, fromEdge) {
+  const homes = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) homes.push({ x: 520 + c * 280 + random(-40, 40), y: 360 + r * 115 + random(-20, 20) });
   for (let i = 0; i < n; i++) {
-    const x = fromEdge ? random([-60, VW + 60]) : random(440, VW - 440);
-    const y = random(330, 600);
-    const z = new Zombie(x, y, wanderTarget(), random(38, 52), random(25, 45), random(ZOMBIE_COLORS));
+    const home = homes[i % homes.length];
+    const x = fromEdge ? random([-60, VW + 60]) : home.x;
+    const y = fromEdge ? random(200, 600) : home.y;
+    const z = new Zombie(x, y, home, random(38, 52), random(25, 45), random(ZOMBIE_COLORS));
+    z.home = home;
     z.wander = true;
+    z.stopR = 4;
+    z.target = fromEdge ? home : wanderTarget(z);
     zombies.push(z);
   }
 }
@@ -97,7 +106,7 @@ function onEnter(state, prev) {
     blasted = 0; shots = []; boss = null; spawnClock = 0; fireClock = 0;
     Music.reset();
     Sound.chime();
-    for (const z of zombies) { z.wander = false; z.target = HAND_C; z.speed = random(70, 110); }
+    for (const z of zombies) { z.wander = false; z.stopR = undefined; z.target = HAND_C; z.speed = random(70, 110); }
   }
 
   if (state === 'LATHER_DONE') {
@@ -145,6 +154,8 @@ function draw() {
   translate((width - VW * viewScale) / 2, (height - VH * viewScale) / 2);
   scale(viewScale);
 
+  drawScenery(t, st);
+  drawSmog(t);
   drawSink();
   updateGame(dtMs / 1000, st);
 
@@ -158,7 +169,6 @@ function draw() {
   drawShots();
   updateParticles();
 
-  drawGrime(t);
   if (st === 'SHORT_LATHER') { noStroke(); fill(60, 70, 80, 120); rect(0, 0, VW, VH); }   // frozen, greyed out
   if (st === 'LATHER_DONE' && frameCount % 12 === 0) burst(random(VW), random(150, 600), '#FFFFFF', 3, 'star');
 
@@ -166,7 +176,7 @@ function draw() {
   drawFaucetIcon(st, t);
   drawSoapIcon(st, t);
   drawCloud(t);
-  drawTimer(st, t);
+  drawSunTimer(st, t);
   if (st === 'DONE') drawDoneCard(t);
 
   if (CONFIG.SHOW_KEY_HINTS) drawKeyHints();
@@ -208,7 +218,7 @@ function updateGame(dt, st) {
   // not scrubbing: germs just hang around
   zombies = zombies.filter(z => !z.dead);
   for (const z of zombies) {
-    if (z.wander && dist2(z, z.target) < (SHIELD_R + z.r + 12) ** 2) z.target = wanderTarget();
+    if (z.wander && dist2(z, z.target) < 20 ** 2) z.target = wanderTarget(z);
     z.update(dt);
   }
   separate();
@@ -232,9 +242,10 @@ function mixHex(a, b, k) {
 }
 
 function drawBackground(t) {
+  const [top, bot] = skyColors();
   const g = drawingContext.createLinearGradient(0, 0, 0, height);
-  g.addColorStop(0, mixHex('#B5C29A', '#E3F4FF', clean));
-  g.addColorStop(1, mixHex('#8E9C74', '#FFF7FB', clean));
+  g.addColorStop(0, top);
+  g.addColorStop(1, bot);
   drawingContext.fillStyle = g;
   drawingContext.fillRect(0, 0, width, height);
 }

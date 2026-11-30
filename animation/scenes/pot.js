@@ -31,12 +31,14 @@ scenes.pot = {
   // ---------- what to show ----------
 
   isWaste(s) {
+    if (s.wasting !== undefined) return s.wasting; // adapter: includes water with no hands
     return s.waterOn && wasteStates.includes(s.state);
   },
 
   // 0..1 how bad the current waste is (grows with time in the waste state, then caps)
   escalation(s) {
-    return this.isWaste(s) ? min(1, s.t / this.ESCALATE) : 0;
+    if (!this.isWaste(s)) return 0;
+    return min(1, (s.wastingMs ?? s.t) / this.ESCALATE);
   },
 
   isGood(s) {
@@ -45,7 +47,7 @@ scenes.pot = {
   },
 
   expression(s) {
-    if (wasteStates.includes(s.state)) return "sad";
+    if (wasteStates.includes(s.state) || this.isWaste(s)) return "sad";
     if (this.isGood(s) || s.state === "DONE") return "happy";
     switch (s.state) {
       case "WETTING":

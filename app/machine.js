@@ -270,11 +270,7 @@ function updateMachine() {
                 changeState("SHORT_LATHER");
             }
 
-            // Additional soap resets timer
-            else if (soapPressed) {
-                latherElapsed = 0;
-                latherStart = now;
-            }
+            // Additional soap is ignored (scrub progress never goes back)
 
             break;
 
@@ -293,15 +289,9 @@ function updateMachine() {
 
         case "LATHER_DONE":
 
+            // Extra soap here is ignored too
             if (waterOn) {
                 changeState("RINSING");
-            }
-
-            else if (soapPressed) {
-                latherElapsed = 0;
-                latherStart = now;
-
-                changeState("LATHERING");
             }
 
             break;
@@ -309,8 +299,10 @@ function updateMachine() {
 
         case "RINSING":
 
+            // Water off: done only if hands were actually rinsed;
+            // otherwise back to waiting for a rinse
             if (waterOff) {
-                changeState("DONE");
+                changeState(rinseTime >= MIN_RINSE_TIME ? "DONE" : "LATHER_DONE");
             }
 
             else if (timeInState() >= MAX_RINSE_TIME) {
@@ -322,8 +314,10 @@ function updateMachine() {
 
         case "LONG_RINSE":
 
+            // Water off: done only if hands were actually rinsed;
+            // otherwise back to waiting for a rinse
             if (waterOff) {
-                changeState("DONE");
+                changeState(rinseTime >= MIN_RINSE_TIME ? "DONE" : "LATHER_DONE");
             }
 
             break;

@@ -3,7 +3,8 @@
 //   peach = not enough yet, green = good amount (then slides yellow -> orange as it keeps going),
 //   red = too much (deepens for ~5 s), lavender flash = "not yet" (soap at the wrong time), navy = space.
 //
-//   pad:    wetting fills the rocket's tank to the line; too much spills over the top
+//   pad:    a water stream pours into the rocket's tank (to the line = good; too much spills over the top).
+//           With no hands under the water (s.hands === false), the stream misses and pours onto the ground.
 //   flight: scrubbing flies the rocket from Earth (left) to the moon (right); its position is the 20 s timer
 //   moon:   rinse = landing burn; it lands softly whenever the water goes off (no penalty);
 //           water left running too long kicks up a dust storm
@@ -26,9 +27,12 @@ scenes.rocket = {
   // eased visual state
   sky: null,
   fuel: 0,
+  aim: 0,        // stream: 0 = pouring into the rocket, 1 = missing onto the ground
+  puddle: 0,     // ground puddle from the missed water, 0..1
   launchFuel: 0, // tank level at liftoff
   lift: 0,       // px the rocket is above the ground (moon phase)
   flash: 0,      // white flash when the scene cuts from flight to the moon
+  arrivedAt: -Infinity, // millis() when the rocket reached the moon
   lastMode: "",
   stars: null,
 
@@ -41,7 +45,10 @@ scenes.rocket = {
     return "moon"; // LATHER_DONE, RINSING, LONG_RINSE, DONE
   },
 
+  // 0..1 how bad the current waste is. Uses s.wasting / s.wastingMs when the machine
+  // provides them (app/adapter.js: includes water running with no hands), else waste states.
   escalation(s) {
+    if (s.wasting !== undefined) return s.wasting ? max(0.01, min(1, s.wastingMs / this.ESCALATE)) : 0;
     return s.waterOn && wasteStates.includes(s.state) ? min(1, s.t / this.ESCALATE) : 0;
   },
 
@@ -76,7 +83,7 @@ scenes.rocket = {
     if (esc > 0) return lerpColor(color(235, 110, 100), color(150, 25, 35), esc);
     if (this.isGood(s)) return this.goodColor(this.overGood(s));
     if (["WETTING", "SHORT_WET", "NO_WATER"].includes(s.state)) return color(245, 205, 160);
-    if (s.state === "LATHER_DONE" && s.t < 1200) return color(250, 215, 110); // "made it!"
+    if (s.state === "LATHER_DONE" && millis() - this.arrivedAt < 1200) return color(250, 215, 110); // "made it!"
     if (this.mode(s) !== "pad") return color(25, 30, 70); // space
     return color(175, 200, 230); // calm sky: IDLE, READY_SOAP
   },
@@ -98,7 +105,8 @@ scenes.rocket = {
       case "RINSING":
       case "LONG_RINSE":
       case "DONE": return this.launchFuel * 0.3;
-      default: return 0; // IDLE, NO_WATER, SHORT_WET (not enough: tank empties, try again)
+      case "SHORT_WET": return this.fuel; // not enough yet: keeps what it has (peach says "more")
+      default: return 0; // IDLE, NO_WATER
     }
   },
 
@@ -118,7 +126,10 @@ scenes.rocket = {
       this.stars = Array.from({ length: 22 }, () => ({ x: random(-150, 950), y: random(0, 480), r: random(4, 9) }));
     }
     if (mode !== this.lastMode) {
-      if (mode === "moon" && this.lastMode === "flight") this.flash = 1;
+      if (mode === "moon" && this.lastMode === "flight") {
+        this.flash = 1;
+        this.arrivedAt = millis();
+      }
       if (mode === "flight" && this.lastMode === "pad") {
         this.flash = 0.8; // launch!
         this.launchFuel = this.fuel;
@@ -133,6 +144,9 @@ scenes.rocket = {
     this.fuel += (this.fuelTarget(s) - this.fuel) * 0.08;
     this.lift += (this.liftTarget(s) - this.lift) * 0.08;
     this.flash *= 0.9;
+    const missing = s.waterOn && s.hands === false; // old machine has no hands field: always "hands"
+    this.aim += ((missing ? 1 : 0) - this.aim) * 0.1;
+    this.puddle = constrain(this.puddle + (missing ? 0.006 : -0.004), 0, 1);
 
     background(this.sky);
     this.drawStars(mode);
@@ -144,7 +158,10 @@ scenes.rocket = {
     const bob = mode === "moon" && this.lift > 5 ? sin(millis() / 300) * 4 : 0;
     const y = -this.lift + bob; // vertical offset of the rocket
 
-    if (mode === "pad") this.drawEarth(0);
+    if (mode === "pad") {
+      this.drawEarth(0);
+      this.drawHose(s, dx);
+    }
     if (mode === "flight") this.drawFlight(s);
     if (mode === "moon") this.drawMoonSurface();
 
@@ -241,6 +258,33 @@ scenes.rocket = {
     fill(190, 190, 180);
     ellipse(this.X - 220, this.BASE + 30, 120, 26);
     ellipse(this.X + 230, this.BASE + 45, 90, 20);
+  },
+
+  // water stream from the left edge. Hands under the water: it pours into the rocket.
+  // No hands: it falls short and splashes into a puddle on the ground.
+  drawHose(s, dx) {
+    const src = { x: -20, y: 110 };
+    const into = { x: this.X - this.BODY_W / 2 + dx, y: this.BODY_TOP + 40 };
+    const miss = { x: this.X - 200, y: this.BASE };
+
+    if (this.puddle > 0.01) {
+      noStroke();
+      fill(70, 150, 235, 200);
+      ellipse(miss.x, this.BASE + 6, 60 + 200 * this.puddle, 14 + 16 * this.puddle);
+    }
+    if (!s.waterOn) return;
+
+    const tx = lerp(into.x, miss.x, this.aim), ty = lerp(into.y, miss.y, this.aim);
+    const wob = sin(millis() / 60) * 3;
+    noFill();
+    stroke(70, 150, 235);
+    strokeWeight(14);
+    bezier(src.x, src.y, src.x + 150, src.y + wob, tx - 80 * (1 - this.aim), ty - 60, tx, ty);
+    noStroke();
+    if (this.aim > 0.5) { // splash
+      fill(70, 150, 235, 220);
+      for (let i = -1; i <= 1; i++) circle(miss.x + i * 18, this.BASE - 8 - abs(sin(millis() / 90 + i)) * 14, 12);
+    }
   },
 
   // ---------- rocket ----------

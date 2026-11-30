@@ -9,7 +9,6 @@ const SHIELD_R = 200;
 const SPAWN_EVERY = 0.45, FIRE_EVERY = 0.25, FIRE_RANGE = 560;
 const SPOUT = { x: 800, y: 215 };
 const SOAP = { x: 1390, y: 760 };
-const TANK = { x: 1470, y: 190 };
 
 let machine;
 let viewScale = 1;
@@ -27,7 +26,7 @@ function setup() {
   textFont("'Trebuchet MS', 'Nunito', 'Verdana', 'DejaVu Sans', sans-serif");
   machine = new WashMachine(CONFIG, onEnter);
   currentTone = random(SKIN_TONES);
-  for (let i = 0; i < 28; i++) GRIME.push({ x: random(VW), y: random(VH), r: random(40, 140), ph: random(6) });
+  for (let i = 0; i < 45; i++) GRIME.push({ x: random(VW), y: random(VH), r: random(4, 10), ph: random(6) });
   spawnWanderers(9, false);
   setupKeys();
   jumpFromUrl();
@@ -64,12 +63,12 @@ function jumpFromUrl() {
 }
 
 // ---------- zombies wandering around when nobody is washing ----------
-function wanderTarget() { return { x: random(150, VW - 150), y: random(140, 560) }; }
+function wanderTarget() { return { x: random(440, VW - 440), y: random(330, 600) }; }
 
 function spawnWanderers(n, fromEdge) {
   for (let i = 0; i < n; i++) {
-    const x = fromEdge ? random([-60, VW + 60]) : random(120, VW - 120);
-    const y = random(140, 560);
+    const x = fromEdge ? random([-60, VW + 60]) : random(440, VW - 440);
+    const y = random(330, 600);
     const z = new Zombie(x, y, wanderTarget(), random(38, 52), random(25, 45), random(ZOMBIE_COLORS));
     z.wander = true;
     zombies.push(z);
@@ -146,7 +145,7 @@ function draw() {
   translate((width - VW * viewScale) / 2, (height - VH * viewScale) / 2);
   scale(viewScale);
 
-  drawGrime(t);
+  drawSink();
   updateGame(dtMs / 1000, st);
 
   if (lathering) drawShield(t);
@@ -159,14 +158,16 @@ function draw() {
   drawShots();
   updateParticles();
 
+  drawGrime(t);
   if (st === 'SHORT_LATHER') { noStroke(); fill(60, 70, 80, 120); rect(0, 0, VW, VH); }   // frozen, greyed out
-  if (lathering) drawProgressBar();
   if (st === 'LATHER_DONE' && frameCount % 12 === 0) burst(random(VW), random(150, 600), '#FFFFFF', 3, 'star');
 
+  drawPipe(t);
   drawFaucetIcon(st, t);
   drawSoapIcon(st, t);
-  drawTank(t);
-  if (st === 'DONE') drawDone(t);
+  drawFishbowl(t);
+  drawTimer(st, t);
+  if (st === 'DONE') drawDoneCard(t);
 
   if (CONFIG.SHOW_KEY_HINTS) drawKeyHints();
   if (debug) drawDebug();
@@ -199,6 +200,7 @@ function updateGame(dt, st) {
       if (live[1]) fireAt(from, live[1]);
       if (boss && live.length < 2) fireAt(from, boss);
     }
+    separate();
     updateShots(dt);
     zombies = zombies.filter(z => !z.dead);
     return;
@@ -208,6 +210,16 @@ function updateGame(dt, st) {
   for (const z of zombies) {
     if (z.wander && dist2(z, z.target) < (SHIELD_R + z.r + 12) ** 2) z.target = wanderTarget();
     z.update(dt);
+  }
+  separate();
+}
+
+// keep zombies from stacking into one blob
+function separate() {
+  for (let i = 0; i < zombies.length; i++) for (let j = i + 1; j < zombies.length; j++) {
+    const a = zombies[i], b = zombies[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = (a.r + b.r) * 1.15;
+    if (d < min) { const k = (min - d) / 2 / d; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; }
   }
 }
 
@@ -225,16 +237,6 @@ function drawBackground(t) {
   g.addColorStop(1, mixHex('#8E9C74', '#FFF7FB', clean));
   drawingContext.fillStyle = g;
   drawingContext.fillRect(0, 0, width, height);
-}
-
-function drawGrime(t) {
-  const a = 1 - clean;
-  if (a < 0.02) return;
-  noStroke();
-  for (const b of GRIME) {
-    fill(95, 110, 60, 70 * a);
-    ellipse(b.x, b.y, b.r * (1 + 0.05 * Math.sin(t + b.ph)), b.r * 0.8);
-  }
 }
 
 function drawHandsFor(st, t) {
@@ -294,16 +296,6 @@ function drawShield(t) {
   circle(HAND_C.x, HAND_C.y - 40, SHIELD_R * 2 + 10 * Math.sin(t * 3));
 }
 
-// Full-width bar along the bottom: easy to catch from the corner of your eye.
-function drawProgressBar() {
-  const p = machine.lather / CONFIG.LATHER_MS;
-  noStroke();
-  fill(255, 255, 255, 150);
-  rect(0, VH - 26, VW, 26);
-  fill(lerpColor(color(WATER), color('#66BB6A'), p));
-  rect(0, VH - 26, VW * p, 26);
-}
-
 function wantsFaucet(st) {
   // returns 'on' (blue glow: touch it), 'off' (red glow: turn it off!) or null
   if (['IDLE', 'NO_WATER', 'SHORT_WET', 'LATHER_DONE'].includes(st)) return 'on';
@@ -339,27 +331,6 @@ function drawSoapIcon(st, t) {
   pop();
 }
 
-// Water tank: drains while the faucet runs.
-function drawTank(t) {
-  const level = Math.max(0, 1 - waterMs / CONFIG.WATER_TANK_MS);
-  const r = 62;
-  push();
-  translate(TANK.x, TANK.y);
-  const pts = dropPoints(r);
-  fill(255, 255, 255, 220);
-  strokeHex('#9AD7F5');
-  strokeWeight(5);
-  poly(pts);
-  const top = r - level * r * 2.7 + (machine.water ? Math.sin(t * 8) * 3 : 0);
-  const below = clipBelow(pts, top);
-  if (below.length > 2) {
-    noStroke();
-    fillHex(level < 0.3 ? '#FF8A65' : WATER);
-    poly(below);
-  }
-  pop();
-}
-
 function dropPoints(r) {
   const pts = [];
   for (let i = 0; i < 48; i++) {
@@ -378,30 +349,6 @@ function clipBelow(pts, level) {
     if (in1 !== in2) { const k = (level - p1[1]) / (p2[1] - p1[1]); out.push([p1[0] + k * (p2[0] - p1[0]), level]); }
   }
   return out;
-}
-
-// End screen: numbers + pictures only.
-function drawDone(t) {
-  drawSudsy(800, 380, 1.3, 'cheer', t);
-  // germs blasted
-  const z = new Zombie(620, 600, { x: 700, y: 600 }, 40, 0, '#9CCC65');
-  z.draw(t, true);
-  noStroke();
-  fillHex(INK);
-  textAlign(LEFT, CENTER);
-  textStyle(BOLD);
-  textSize(64);
-  text(`× ${lastBlasted}`, 680, 600);
-  // water drops earned
-  for (let i = 0; i < 3; i++) {
-    push();
-    translate(950 + i * 90, 610);
-    const pts = dropPoints(30);
-    if (i < lastDrops) { noStroke(); fillHex(WATER); }
-    else { fill(255, 255, 255, 120); strokeHex('#9AD7F5'); strokeWeight(4); }
-    poly(pts);
-    pop();
-  }
 }
 
 function drawKeyHints() {

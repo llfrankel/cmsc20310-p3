@@ -1,0 +1,353 @@
+
+// Current handwashing state
+let state = "IDLE";
+
+// Previous sensor values
+let prevW = false;
+let prevP = false;
+let prevH = false;
+
+// State timers
+let stateStart = 0;
+let latherElapsed = 0;
+let latherStart = 0;
+let lastUpdate = 0;
+
+// Water usage timers (milliseconds)
+let totalWaterTime = 0;
+let wastedWaterTime = 0;
+let wetTime = 0;
+let rinseTime = 0;
+
+// Error states
+const errorStates = [
+    "NO_WATER",
+    "SHORT_WET",
+    "LONG_WET",
+    "NO_SOAP",
+    "SHORT_LATHER",
+    "LONG_RINSE"
+];
+
+// Change the current state
+function changeState(newState) {
+    console.log(state + " -> " + newState);
+
+    state = newState;
+    stateStart = millis();
+}
+
+// Time spent in current state
+function timeInState() {
+    return millis() - stateStart;
+}
+
+// Total accumulated lathering time
+function latherTime() {
+    if (state === "LATHERING") {
+        return Math.min(
+            LATHER_TIME,
+            latherElapsed + millis() - latherStart
+        );
+    }
+
+    return latherElapsed;
+}
+
+// Remaining lathering time in seconds
+function latherRemaining() {
+    return Math.max(0, (LATHER_TIME - latherTime()) / 1000);
+}
+
+// Estimated water consumed in liters
+function waterUsed() {
+    return totalWaterTime / 1000 * FLOW_RATE_LPS;
+}
+
+// Estimated water wasted in liters
+function waterWasted() {
+    return wastedWaterTime / 1000 * FLOW_RATE_LPS;
+}
+
+// Estimated productive water usage in liters
+function productiveWater() {
+    return Math.max(0, waterUsed() - waterWasted());
+}
+
+// Water efficiency percentage
+function waterEfficiency() {
+    if (totalWaterTime === 0) {
+        return 100;
+    }
+
+    return 100 * (totalWaterTime - wastedWaterTime)
+        / totalWaterTime;
+}
+
+// Check whether current state is an error
+function isErrorState() {
+    return errorStates.includes(state);
+}
+
+// Reset all timers for a new user
+function resetTimers() {
+    totalWaterTime = 0;
+    wastedWaterTime = 0;
+    wetTime = 0;
+    rinseTime = 0;
+
+    latherElapsed = 0;
+    latherStart = 0;
+}
+
+// Track water usage between frames
+function trackWater(dt) {
+
+    // No water consumption when faucet is off
+    if (!prevW) {
+        return;
+    }
+
+    // Always count running water
+    totalWaterTime += dt;
+
+    // Wetting only counts with hands under water
+    if (
+        prevH &&
+        (state === "WETTING" || state === "LONG_WET")
+    ) {
+        wetTime += dt;
+    }
+
+    // Rinsing only counts with hands under water
+    if (
+        prevH &&
+        (state === "RINSING" || state === "LONG_RINSE")
+    ) {
+        rinseTime += dt;
+    }
+
+    // Determine whether water is being used productively
+    let productive = prevH && (
+        state === "WETTING" ||
+        state === "RINSING"
+    );
+
+    // Water outside productive conditions is wasted
+    if (!productive) {
+        wastedWaterTime += dt;
+    }
+}
+
+// Main state machine
+function updateMachine() {
+
+    // Calculate elapsed time since previous update
+    const now = millis();
+    const dt = now - lastUpdate;
+    lastUpdate = now;
+
+    // Track water usage before changing states
+    trackWater(dt);
+
+    // Detect sensor transitions
+    let waterOn = !prevW && W;
+    let waterOff = prevW && !W;
+
+    let soapPressed = !prevP && P;
+
+    switch (state) {
+
+        case "IDLE":
+
+            if (waterOn) {
+                changeState("WETTING");
+            }
+
+            else if (soapPressed) {
+                changeState("NO_WATER");
+            }
+
+            break;
+
+
+        case "NO_WATER":
+
+            if (waterOn) {
+                changeState("WETTING");
+            }
+
+            break;
+
+
+        case "WETTING":
+
+            if (waterOff) {
+
+                if (wetTime >= MIN_WET_TIME) {
+                    changeState("READY_SOAP");
+                }
+
+                else {
+                    changeState("SHORT_WET");
+                }
+            }
+
+            else if (timeInState() >= MAX_WET_TIME) {
+                changeState("LONG_WET");
+            }
+
+            break;
+
+
+        case "SHORT_WET":
+
+            if (waterOn) {
+                changeState("WETTING");
+            }
+
+            break;
+
+
+        case "LONG_WET":
+
+            if (waterOff) {
+
+                if (wetTime >= MIN_WET_TIME) {
+                    changeState("READY_SOAP");
+                }
+
+                else {
+                    changeState("SHORT_WET");
+                }
+            }
+
+            break;
+
+
+        case "READY_SOAP":
+
+            if (waterOn) {
+                changeState("NO_SOAP");
+            }
+
+            else if (soapPressed) {
+                latherElapsed = 0;
+                latherStart = now;
+
+                changeState("LATHERING");
+            }
+
+            break;
+
+
+        case "NO_SOAP":
+
+            if (waterOff) {
+                changeState("READY_SOAP");
+            }
+
+            break;
+
+
+        case "LATHERING":
+
+            // User has completed 20 seconds
+            if (latherTime() >= LATHER_TIME) {
+                latherElapsed = LATHER_TIME;
+
+                changeState("LATHER_DONE");
+
+                if (waterOn) {
+                    changeState("RINSING");
+                }
+            }
+
+            // Water turned on too early
+            else if (waterOn) {
+                latherElapsed = latherTime();
+
+                changeState("SHORT_LATHER");
+            }
+
+            // Additional soap resets timer
+            else if (soapPressed) {
+                latherElapsed = 0;
+                latherStart = now;
+            }
+
+            break;
+
+
+        case "SHORT_LATHER":
+
+            // Resume lathering when water is turned off
+            if (waterOff) {
+                latherStart = now;
+
+                changeState("LATHERING");
+            }
+
+            break;
+
+
+        case "LATHER_DONE":
+
+            if (waterOn) {
+                changeState("RINSING");
+            }
+
+            else if (soapPressed) {
+                latherElapsed = 0;
+                latherStart = now;
+
+                changeState("LATHERING");
+            }
+
+            break;
+
+
+        case "RINSING":
+
+            if (waterOff) {
+                changeState("DONE");
+            }
+
+            else if (timeInState() >= MAX_RINSE_TIME) {
+                changeState("LONG_RINSE");
+            }
+
+            break;
+
+
+        case "LONG_RINSE":
+
+            if (waterOff) {
+                changeState("DONE");
+            }
+
+            break;
+
+
+        case "DONE":
+
+            if (waterOn) {
+                resetTimers();
+
+                changeState("WETTING");
+            }
+
+            else if (timeInState() >= DONE_TIME) {
+                resetTimers();
+
+                changeState("IDLE");
+            }
+
+            break;
+    }
+
+    // Store sensor values for next frame
+    prevW = W;
+    prevP = P;
+    prevH = H;
+}

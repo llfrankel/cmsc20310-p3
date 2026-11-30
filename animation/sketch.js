@@ -1,10 +1,11 @@
 // Glue: runs the machine, draws the active scene, then the shared UI.
-let current = "pot";
+let current = "pot"; // or "pot", "plant"
 let showText = false;  // T toggles prompts
 let showDebug = true;  // D toggles the debug line
 
-// scenes draw in a fixed 640x480 space; the canvas fills the window and scales it up
-const BASE_W = 640;
+// scenes draw in a fixed 800x480 space (the demo display); the canvas fills the window and scales it up.
+// A scene designed narrower can set `w` (e.g. 640) and is centered.
+const BASE_W = 800;
 const BASE_H = 480;
 
 function setup() {
@@ -22,7 +23,11 @@ function draw() {
   push();
   translate((width - BASE_W * k) / 2, (height - BASE_H * k) / 2); // center it
   scale(k);
-  scenes[current].draw(s);
+  const sc = scenes[current];
+  push();
+  translate((BASE_W - (sc.w || BASE_W)) / 2, 0); // center narrower scenes
+  sc.draw(s);
+  pop();
   drawUI(s);
   pop();
 }

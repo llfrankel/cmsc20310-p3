@@ -6,6 +6,7 @@
 //   scrub done       -> grin + hop, flower opens
 //   rinse            -> same as wetting: thirsty until GOOD_RINSE, then the beaming face
 scenes.pot = {
+  w: 640, // designed for 640 wide; sketch centers it
   P: { X: 320, TOP: 255, BOT: 430, TW: 150, BW: 110 }, // pot: center x, top/bottom y, half-widths
   FACE_Y: 335,
   CLOUD_Y: 42,

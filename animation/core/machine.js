@@ -12,7 +12,7 @@ const SOAP_KEY = "ArrowUp";  // PRESSED = soap
 const MIN_WET = 1500; // ms
 const MAX_WET = 8000;
 const LATHER_TIME = 10000;
-const MAX_RINSE = 8000;
+const MAX_RINSE = 6000; // shortened for the demo (originally 15000)
 const DONE_TIMEOUT = 5000;
 const DEBOUNCE = 50; // ms a key must stay changed before it counts
 const WASTE_MAX = 15000; // ms of wasted water that counts as fully wasteful

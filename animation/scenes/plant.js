@@ -1,5 +1,6 @@
 // Plant scene. Reads the snapshot s; never changes machine state.
 scenes.plant = {
+  w: 640, // designed for 640 wide; sketch centers it
   L: { POT_X: 320, SOIL_Y: 380, POT_BOTTOM: 450, GROUND_Y: 455 },
 
   // visual state, eased toward targets each frame

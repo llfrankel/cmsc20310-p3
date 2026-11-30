@@ -8,7 +8,7 @@
 //   flight: scrubbing flies the rocket from Earth (left) to the moon (right); its position is the 20 s timer
 //   moon:   rinse = landing burn; it lands softly whenever the water goes off (no penalty);
 //           water left running too long kicks up a dust storm
-scenes.rocket = {
+const rocketScene = {
   X: 400,          // rocket center x (scene is 800 x 480)
   BASE: 400,       // ground line / bottom of the fins
   BODY_W: 120,
@@ -45,14 +45,14 @@ scenes.rocket = {
     return "moon"; // LATHER_DONE, RINSING, LONG_RINSE, DONE
   },
 
-  // 0..1 how bad the current waste is (includes water running with no hands; see adapter.js)
+  // 0..1 how bad the current waste is (includes water running with no hands; see machine.js)
   escalation(s) {
     return s.wasting ? max(0.01, min(1, s.wastingMs / this.ESCALATE)) : 0;
   },
 
   isGood(s) {
-    return (s.state === "WETTING" && s.t >= MIN_WET) ||
-           (s.state === "RINSING" && s.t >= GOOD_RINSE) ||
+    return (s.state === "WETTING" && s.t >= MIN_WET_TIME) ||
+           (s.state === "RINSING" && s.t >= GOOD_RINSE_TIME) ||
            s.state === "DONE";
   },
 
@@ -65,8 +65,8 @@ scenes.rocket = {
   // 0..1 how far past "good" we are: 0 = just reached it, 1 = about to become too much
   overGood(s) {
     const H = this.GREEN_HOLD;
-    if (s.state === "WETTING") return constrain((s.t - MIN_WET - H) / (MAX_WET - MIN_WET - H), 0, 1);
-    if (s.state === "RINSING") return constrain((s.t - GOOD_RINSE - H) / (MAX_RINSE - GOOD_RINSE - H), 0, 1);
+    if (s.state === "WETTING") return constrain((s.t - MIN_WET_TIME - H) / (MAX_WET_TIME - MIN_WET_TIME - H), 0, 1);
+    if (s.state === "RINSING") return constrain((s.t - GOOD_RINSE_TIME - H) / (MAX_RINSE_TIME - GOOD_RINSE_TIME - H), 0, 1);
     return 0; // DONE stays green
   },
 
@@ -87,13 +87,13 @@ scenes.rocket = {
   },
 
   // fuel level (0..1 of the tank). It keeps rising as long as the water runs:
-  // to the line at MIN_WET (good), on up to the top at MAX_WET, then spills (LONG_WET).
+  // to the line at MIN_WET_TIME (good), on up to the top at MAX_WET_TIME, then spills (LONG_WET).
   fuelTarget(s) {
     const L = this.LINE;
     switch (s.state) {
       case "WETTING":
-        if (s.t < MIN_WET) return (s.t / MIN_WET) * L;
-        return L + (1 - L) * min(1, (s.t - MIN_WET) / (MAX_WET - MIN_WET));
+        if (s.t < MIN_WET_TIME) return (s.t / MIN_WET_TIME) * L;
+        return L + (1 - L) * min(1, (s.t - MIN_WET_TIME) / (MAX_WET_TIME - MIN_WET_TIME));
       case "LONG_WET": return 1;
       case "NO_SOAP": return min(1, this.fuel + 0.01); // water back on before soap: keeps filling
       case "READY_SOAP": return this.fuel; // stays where the water left it
@@ -110,7 +110,7 @@ scenes.rocket = {
 
   liftTarget(s) {
     if (s.state === "LATHER_DONE") return this.HOVER;
-    if (s.state === "RINSING") return this.HOVER * (1 - min(1, s.t / GOOD_RINSE));
+    if (s.state === "RINSING") return this.HOVER * (1 - min(1, s.t / GOOD_RINSE_TIME));
     return 0;
   },
 

@@ -39,10 +39,17 @@ With the server running, open:
 
 http://localhost:8080/app/scenes.html
 
-This runs the same state machine as the debugger, drawn as a scene
-(`app/scenes/rocket.js` by default; set `current` in `app/scenes-sketch.js` to `"pot"` for the other one).
+This runs the same state machine as the debugger, drawn as a scene.
+The rocket is the default; for the pot scene open:
 
-Keyboard mode controls on this page (one key per action):
+http://localhost:8080/app/scenes.html?scene=pot
+
+## Controls
+
+Keyboard testing mode is set in `app/config.js` by changing `KEYBOARD_TEST`.
+
+**Animation page** (`scenes.html`), keyboard mode: one key per action
+(set in `app/scenes-sketch.js`):
 
 | Key | Meaning |
 |---|---|
@@ -51,7 +58,18 @@ Keyboard mode controls on this page (one key per action):
 | Up Arrow | Soap |
 | R | Reset |
 
-In Makey Makey mode (`KEYBOARD_TEST = false`) the page uses the sensor keys below.
+**Debugger page** (`/app/`), keyboard mode:
+
+| Key | Sensor | Keyboard Mode |
+|---|---|---|
+| Left Arrow | Faucet (W) | Hold to turn on water |
+| Right Arrow | Soap (P) | Press to dispense soap |
+| Spacebar | Hands (H) | Hold to simulate hands under water |
+
+**Makey Makey** (`KEYBOARD_TEST = false`, both pages): the same three keys as the debugger.
+The faucet input is inverted to accommodate the normally closed conductive switch.
+R still resets on the animation page.
+
 At the end of each wash, the browser console logs water used, wasted, and efficiency.
 
 ## Files
@@ -60,23 +78,10 @@ At the end of each wash, the browser console logs water used, wasted, and effici
 |---|---|
 | `app/config.js` | Keys, timings, display size |
 | `app/sensors.js` | Key input + debounce |
-| `app/machine.js` | Handwashing state machine |
+| `app/machine.js` | Handwashing state machine, plus `snapshot()` for the scenes |
 | `app/sketch.js` | Text debugger (`/app/`) |
-| `app/adapter.js` | Bridges the machine to the scenes (`snapshot()`, wrong-soap, waste, keyboard layout) |
-| `app/scenes-sketch.js` | Draw loop for `scenes.html` |
+| `app/scenes-sketch.js` | Draw loop + one-key keyboard layout for `scenes.html` |
 | `app/scenes/*.js` | Scenes (rocket, pot) |
-
-## Debugger Controls
-
-Keyboard testing mode can be enabled or disabled in `app/config.js` by changing `KEYBOARD_TEST`.
-
-| Key | Sensor | Keyboard Mode |
-|---|---|---|
-| Left Arrow | Faucet (W) | Hold to turn on water |
-| Right Arrow | Soap (P) | Press to dispense soap |
-| Spacebar | Hands (H) | Hold to simulate hands under water |
-
-For physical Makey Makey testing, set `KEYBOARD_TEST = false`. The faucet input will be inverted to accommodate the normally closed conductive switch.
 
 ## Debugger Information
 

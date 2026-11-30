@@ -2,6 +2,10 @@
 // Current handwashing state
 let state = "IDLE";
 
+// true: DONE returns to IDLE after DONE_TIME on its own.
+// The animation page sets this false so DONE stays until the reset key.
+let autoReset = true;
+
 // Previous sensor values
 let prevW = false;
 let prevP = false;
@@ -29,9 +33,36 @@ const errorStates = [
     "LONG_RINSE"
 ];
 
+// States where running water is "too much" (scenes show these as waste)
+const wasteStates = ["LONG_WET", "NO_SOAP", "SHORT_LATHER", "LONG_RINSE"];
+
+// States where pressing soap is a mistake and is ignored (scenes show "not yet")
+const wrongSoapStates = [
+    "NO_WATER", "WETTING", "SHORT_WET", "LONG_WET",
+    "NO_SOAP", "SHORT_LATHER", "RINSING", "LONG_RINSE"
+];
+
+// Last wrong soap press (for the scenes' "not yet" reaction)
+let note = "";
+let noteTime = -Infinity;
+
+// Visible waste tracking (for the scenes)
+let handsOutSince = null; // water on without hands since
+let wastingSince = null;  // current stretch of visible waste since
+
 // Change the current state
 function changeState(newState) {
     console.log(state + " -> " + newState);
+
+    if (newState === "DONE") {
+        console.log(
+            "wash done: water " + (totalWaterTime / 1000).toFixed(1) + " s (" +
+            waterUsed().toFixed(2) + " L), wasted " + (wastedWaterTime / 1000).toFixed(1) +
+            " s (" + waterWasted().toFixed(2) + " L), efficiency " +
+            waterEfficiency().toFixed(0) + "%"
+        );
+    }
+    note = "";
 
     state = newState;
     stateStart = millis();
@@ -155,6 +186,8 @@ function updateMachine() {
     let waterOff = prevW && !W;
 
     let soapPressed = !prevP && P;
+
+    const stateBefore = state;
 
     switch (state) {
 
@@ -331,7 +364,7 @@ function updateMachine() {
                 changeState("WETTING");
             }
 
-            else if (timeInState() >= DONE_TIME) {
+            else if (autoReset && timeInState() >= DONE_TIME) {
                 resetTimers();
 
                 changeState("IDLE");
@@ -340,8 +373,65 @@ function updateMachine() {
             break;
     }
 
+    // Soap pressed at the wrong time (state didn't change)
+    if (soapPressed && state === stateBefore && wrongSoapStates.includes(state)) {
+        note = "Not yet";
+        noteTime = now;
+    }
+
+    trackVisibleWaste(now);
+
     // Store sensor values for next frame
     prevW = W;
     prevP = P;
     prevH = H;
+}
+
+
+// Visible waste: water on in a waste state, or water on with no hands
+// during wetting/rinsing for longer than HANDS_GRACE_TIME
+function trackVisibleWaste(now) {
+    if (W && !H) {
+        if (handsOutSince === null) handsOutSince = now;
+    }
+    else {
+        handsOutSince = null;
+    }
+
+    const dryWaste = (state === "WETTING" || state === "RINSING") &&
+        handsOutSince !== null && now - handsOutSince >= HANDS_GRACE_TIME;
+    const wasting = W && (wasteStates.includes(state) || dryWaste);
+
+    if (wasting) {
+        if (wastingSince === null) wastingSince = now;
+    }
+    else {
+        wastingSince = null;
+    }
+}
+
+// Start a fresh wash (R key); matches the faucet's current position
+function resetWash() {
+    resetTimers();
+    changeState(W ? "WETTING" : "IDLE");
+}
+
+// Read-only view of the machine for the scenes
+function snapshot() {
+    // wetting/rinsing progress counts only time with hands under the water
+    let t = timeInState();
+    if (state === "WETTING") t = wetTime;
+    if (state === "RINSING") t = rinseTime;
+
+    return {
+        state: state,
+        t: t,
+        growth: Math.min(1, latherTime() / LATHER_TIME),
+        waterOn: W,
+        hands: H,
+        note: note,
+        noteAge: millis() - noteTime,
+        wasting: wastingSince !== null,
+        wastingMs: wastingSince === null ? 0 : millis() - wastingSince
+    };
 }

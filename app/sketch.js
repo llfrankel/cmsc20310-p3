@@ -1,36 +1,56 @@
 
 let resetButton;
+let resetButtonVisual;
 
 function setup() {
-    let canvas = createCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    createCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
     textFont("monospace");
 
     stateStart = millis();
     lastUpdate = millis();
 
-    // Create an actual HTML reset button.
+    // Create the invisible reset hitbox.
     resetButton = document.createElement("button");
 
-    resetButton.textContent = "RESET";
     resetButton.type = "button";
     resetButton.tabIndex = -1;
+    resetButton.setAttribute("aria-label", "Reset");
 
     resetButton.style.position = "fixed";
     resetButton.style.zIndex = "1000";
-    resetButton.style.backgroundColor = "#3c3c3c";
-    resetButton.style.color = "#ffffff";
-    resetButton.style.border = "1px solid #999999";
-    resetButton.style.borderRadius = "6px";
-    resetButton.style.fontFamily = "monospace";
-    resetButton.style.fontSize = "16px";
+    resetButton.style.background = "transparent";
+    resetButton.style.border = "none";
+    resetButton.style.padding = "0";
+    resetButton.style.margin = "0";
+    resetButton.style.outline = "none";
     resetButton.style.cursor = "pointer";
     resetButton.style.touchAction = "manipulation";
-    resetButton.style.boxSizing = "border-box";
     resetButton.style.userSelect = "none";
 
+    // Create the visible button inside the larger hitbox.
+    resetButtonVisual = document.createElement("span");
+
+    resetButtonVisual.textContent = "RESET";
+
+    resetButtonVisual.style.position = "absolute";
+    resetButtonVisual.style.backgroundColor = "#3c3c3c";
+    resetButtonVisual.style.color = "#ffffff";
+    resetButtonVisual.style.border = "1px solid #999999";
+    resetButtonVisual.style.borderRadius = "6px";
+    resetButtonVisual.style.fontFamily = "monospace";
+    resetButtonVisual.style.fontSize = "16px";
+    resetButtonVisual.style.boxSizing = "border-box";
+
+    resetButtonVisual.style.display = "flex";
+    resetButtonVisual.style.alignItems = "center";
+    resetButtonVisual.style.justifyContent = "center";
+
+    resetButtonVisual.style.pointerEvents = "none";
+
+    resetButton.appendChild(resetButtonVisual);
     document.body.appendChild(resetButton);
 
-    // Works with touchscreen taps and mouse clicks.
+    // Reset when any part of the hitbox is tapped.
     resetButton.addEventListener("click", function(event) {
         event.preventDefault();
 
@@ -40,7 +60,6 @@ function setup() {
         resetButton.blur();
     });
 
-    // Keep the button aligned with the canvas.
     positionResetButton();
 }
 
@@ -54,6 +73,8 @@ function draw() {
 }
 
 
+// RESET BUTTON POSITION AND HITBOX
+
 function positionResetButton() {
     let canvas = document.querySelector("canvas");
     let bounds = canvas.getBoundingClientRect();
@@ -61,19 +82,46 @@ function positionResetButton() {
     let scaleX = bounds.width / DISPLAY_WIDTH;
     let scaleY = bounds.height / DISPLAY_HEIGHT;
 
+    // Visible button dimensions.
+    let buttonX = 650;
+    let buttonY = 430;
+    let buttonWidth = 130;
+    let buttonHeight = 40;
+
+    // Extra clickable area on each side.
+    let hitboxPadding = 10;
+
+    // Position the larger invisible hitbox.
     resetButton.style.left =
-        (bounds.left + 650 * scaleX) + "px";
+        (bounds.left +
+        (buttonX - hitboxPadding) * scaleX) + "px";
 
     resetButton.style.top =
-        (bounds.top + 430 * scaleY) + "px";
+        (bounds.top +
+        (buttonY - hitboxPadding) * scaleY) + "px";
 
     resetButton.style.width =
-        (130 * scaleX) + "px";
+        ((buttonWidth + 2 * hitboxPadding) * scaleX) + "px";
 
     resetButton.style.height =
-        (40 * scaleY) + "px";
+        ((buttonHeight + 2 * hitboxPadding) * scaleY) + "px";
+
+    // Position the visible button inside the hitbox.
+    resetButtonVisual.style.left =
+        (hitboxPadding * scaleX) + "px";
+
+    resetButtonVisual.style.top =
+        (hitboxPadding * scaleY) + "px";
+
+    resetButtonVisual.style.width =
+        (buttonWidth * scaleX) + "px";
+
+    resetButtonVisual.style.height =
+        (buttonHeight * scaleY) + "px";
 }
 
+
+// SENSOR INDICATOR
 
 function drawSensor(label, active, x, y) {
     noStroke();
@@ -96,6 +144,8 @@ function drawSensor(label, active, x, y) {
     );
 }
 
+
+// STATE MESSAGES
 
 function stateMessage() {
     switch (state) {
@@ -149,6 +199,8 @@ function stateMessage() {
     }
 }
 
+
+// DEBUGGER DISPLAY
 
 function drawDebugger() {
     background(20);

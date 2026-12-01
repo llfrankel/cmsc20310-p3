@@ -29,33 +29,40 @@
         }
 
         h1 {
-            font-size: 32px;
-            margin: 0 0 8px;
+            font-size: 30px;
+            margin: 0 0 5px;
         }
 
         p {
             color: #aaaaaa;
-            font-size: 18px;
-            margin: 0 0 25px;
+            font-size: 17px;
+            margin: 0 0 18px;
         }
 
         .options {
-            display: flex;
-            gap: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
             width: 92%;
-            justify-content: center;
+            max-width: 900px;
+        }
+
+        button {
+            cursor: pointer;
+            touch-action: manipulation;
         }
 
         .option {
-            flex: 1;
-            max-width: 220px;
-            height: 210px;
+            height: 135px;
             background: #303030;
             border: 1px solid #555555;
-            border-radius: 14px;
+            border-radius: 12px;
             color: white;
-            cursor: pointer;
-            touch-action: manipulation;
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            gap: 20px;
+            text-align: left;
         }
 
         .option:active {
@@ -64,34 +71,31 @@
         }
 
         .emoji {
-            font-size: 60px;
-            display: block;
-            margin-bottom: 15px;
+            font-size: 48px;
         }
 
         .name {
-            font-size: 24px;
-            font-weight: bold;
             display: block;
+            font-size: 23px;
+            font-weight: bold;
         }
 
         .description {
-            font-size: 14px;
-            color: #aaaaaa;
             display: block;
+            font-size: 15px;
+            color: #aaaaaa;
             margin-top: 8px;
         }
 
         .exit {
-            margin-top: 30px;
+            margin-top: 18px;
             width: 150px;
-            height: 45px;
+            height: 42px;
             background: #633333;
             color: white;
             border: 1px solid #aa7777;
             border-radius: 8px;
-            font-size: 18px;
-            touch-action: manipulation;
+            font-size: 17px;
         }
 
         .exit:active {
@@ -108,29 +112,58 @@
     <div class="options">
 
         <button class="option"
-            onclick="location.href='scenes.html?scene=rocket'">
+            onclick="location.href='animations/index.html?scene=rocket'">
 
             <span class="emoji">🚀</span>
-            <span class="name">Rocket</span>
-            <span class="description">Space adventure</span>
+
+            <span>
+                <span class="name">Rocket</span>
+                <span class="description">
+                    Space adventure
+                </span>
+            </span>
 
         </button>
 
         <button class="option"
-            onclick="location.href='scenes.html?scene=pot'">
+            onclick="location.href='animations/index.html?scene=pot'">
 
             <span class="emoji">🪴</span>
-            <span class="name">Plant</span>
-            <span class="description">Grow a flower</span>
+
+            <span>
+                <span class="name">Plant</span>
+                <span class="description">
+                    Grow a flower
+                </span>
+            </span>
 
         </button>
 
         <button class="option"
-            onclick="location.href='index.html'">
+            onclick="location.href='assessment/index.html'">
+
+            <span class="emoji">📋</span>
+
+            <span>
+                <span class="name">Assessment</span>
+                <span class="description">
+                    Score your handwashing
+                </span>
+            </span>
+
+        </button>
+
+        <button class="option"
+            onclick="location.href='debugger/index.html'">
 
             <span class="emoji">⚙️</span>
-            <span class="name">Debugger</span>
-            <span class="description">Test sensors</span>
+
+            <span>
+                <span class="name">Debugger</span>
+                <span class="description">
+                    Test physical sensors
+                </span>
+            </span>
 
         </button>
 

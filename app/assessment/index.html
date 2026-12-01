@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Handwashing Assessment</title>
+
+    <link rel="stylesheet" href="assessment.css">
+
+    <script src="../lib/p5.js"></script>
+</head>
+
+<body>
+
+    <main id="assessment">
+
+        <section id="live-screen">
+
+            <h1>Handwashing Assessment</h1>
+
+            <div class="steps">
+                <div class="step" id="step-wet">Wet</div>
+                <div class="step" id="step-soap">Soap</div>
+                <div class="step" id="step-scrub">Scrub</div>
+                <div class="step" id="step-rinse">Rinse</div>
+                <div class="step" id="step-dry">Dry</div>
+            </div>
+
+            <div class="instruction">
+                <h2 id="instruction-title">
+                    Wet your hands
+                </h2>
+
+                <div id="timer">0.0 / 2</div>
+                <div id="timer-unit">seconds</div>
+
+                <div class="progress-track">
+                    <div id="progress-fill"></div>
+                </div>
+
+                <p id="instruction-detail">
+                    Turn on the faucet and wet your hands.
+                </p>
+
+                <p id="warning"></p>
+            </div>
+
+            <div class="footer">
+
+                <button id="finish-button"
+                        class="large-button">
+                    FINISH &amp; SCORE
+                </button>
+
+                <div id="water-stat">
+                    Water used: 0.00 L
+                </div>
+
+                <button id="reset-button"
+                        class="hitbox-button">
+
+                    <span>RESET</span>
+
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <section id="results-screen" hidden>
+
+            <h1>Your Handwashing Results</h1>
+
+            <div class="results-summary">
+
+                <div class="score-area">
+
+                    <div id="score-number">0</div>
+                    <div class="score-label">out of 100</div>
+
+                    <div id="score-rating"></div>
+
+                    <div class="score-disclaimer">
+                        Practice score
+                    </div>
+
+                </div>
+
+                <div id="score-breakdown"></div>
+
+            </div>
+
+            <div class="feedback-area">
+
+                <h2>How to improve</h2>
+
+                <div id="feedback-list"></div>
+
+            </div>
+
+            <div class="results-water">
+
+                <span id="result-water-used"></span>
+                <span id="result-water-wasted"></span>
+
+            </div>
+
+            <div class="footer">
+
+                <button id="retry-button"
+                        class="large-button">
+                    TRY AGAIN
+                </button>
+
+                <div class="disclaimer">
+                    Scrubbing technique and drying
+                    are not sensor-verified.
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="../core/config.js"></script>
+    <script src="../core/sensors.js"></script>
+    <script src="../core/machine.js"></script>
+
+    <script src="assessment.js"></script>
+    <script src="../shared/navigation.js"></script>
+
+</body>
+</html>

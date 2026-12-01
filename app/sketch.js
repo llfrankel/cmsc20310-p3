@@ -26,8 +26,9 @@ function setup() {
     resetButton.style.cursor = "pointer";
     resetButton.style.touchAction = "manipulation";
     resetButton.style.userSelect = "none";
+    resetButton.style.webkitTapHighlightColor = "transparent";
 
-    // Create the visible button inside the larger hitbox.
+    // Create the visible button.
     resetButtonVisual = document.createElement("span");
 
     resetButtonVisual.textContent = "RESET";
@@ -44,11 +45,24 @@ function setup() {
     resetButtonVisual.style.display = "flex";
     resetButtonVisual.style.alignItems = "center";
     resetButtonVisual.style.justifyContent = "center";
-
     resetButtonVisual.style.pointerEvents = "none";
 
     resetButton.appendChild(resetButtonVisual);
     document.body.appendChild(resetButton);
+
+    // Change the button color when pressed.
+    resetButton.addEventListener("pointerdown", function() {
+        resetButtonVisual.style.backgroundColor = "#777777";
+        resetButtonVisual.style.borderColor = "#ffffff";
+    });
+
+    // Restore the original color when released.
+    resetButton.addEventListener("pointerup", restoreResetColor);
+    resetButton.addEventListener("pointerleave", restoreResetColor);
+    resetButton.addEventListener("pointercancel", restoreResetColor);
+    resetButton.addEventListener("lostpointercapture", restoreResetColor);
+
+    window.addEventListener("blur", restoreResetColor);
 
     // Reset when any part of the hitbox is tapped.
     resetButton.addEventListener("click", function(event) {
@@ -70,6 +84,14 @@ function draw() {
     drawDebugger();
 
     positionResetButton();
+}
+
+
+// RESET BUTTON COLOR
+
+function restoreResetColor() {
+    resetButtonVisual.style.backgroundColor = "#3c3c3c";
+    resetButtonVisual.style.borderColor = "#999999";
 }
 
 

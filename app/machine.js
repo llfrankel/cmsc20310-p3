@@ -1,439 +1,726 @@
+// ================================
+// STATE MACHINE
+// ================================
 
-// Current handwashing state
 let state = "IDLE";
 
-// true: DONE returns to IDLE after DONE_TIME, or starts a new wash when the water turns on.
-// The animation page sets this false so DONE stays until the reset key.
-let autoReset = true;
+let stateStart = 0;
+let lastUpdate = 0;
 
-// Previous sensor values
 let prevW = false;
 let prevP = false;
 let prevH = false;
 
-// State timers
-let stateStart = 0;
-let latherElapsed = 0;
-let latherStart = 0;
-let lastUpdate = 0;
 
-// Water usage timers (milliseconds)
-let totalWaterTime = 0;
-let wastedWaterTime = 0;
+// ================================
+// HANDWASHING TIMERS
+// ================================
+
 let wetTime = 0;
 let rinseTime = 0;
 
-// Error states
+let wetWaterTime = 0;
+let rinseWaterTime = 0;
+
+let latherElapsed = 0;
+
+
+// ================================
+// WATER STATISTICS
+// ================================
+
+let totalWaterTime = 0;
+let wastedWaterTime = 0;
+
+let noHandsTime = 0;
+
+let noHandsWarning = false;
+
+
+// ================================
+// SOAP FEEDBACK
+// ================================
+
+let soapWarningUntil = 0;
+
+
+// ================================
+// ERROR STATES
+// ================================
+
 const errorStates = [
+
     "NO_WATER",
     "SHORT_WET",
     "LONG_WET",
     "NO_SOAP",
     "SHORT_LATHER",
     "LONG_RINSE"
+
 ];
 
-// States where running water is "too much" (scenes show these as waste)
-const wasteStates = ["LONG_WET", "NO_SOAP", "SHORT_LATHER", "LONG_RINSE"];
 
-// States where pressing soap is a mistake and is ignored (scenes show "not yet")
-const wrongSoapStates = [
-    "NO_WATER", "WETTING", "SHORT_WET", "LONG_WET",
-    "NO_SOAP", "SHORT_LATHER", "RINSING", "LONG_RINSE"
-];
+// ================================
+// STATE HELPERS
+// ================================
 
-// Last wrong soap press (for the scenes' "not yet" reaction)
-let note = "";
-let noteTime = -Infinity;
-
-// Visible waste tracking (for the scenes)
-let handsOutSince = null; // water on without hands since
-let wastingSince = null;  // current stretch of visible waste since
-
-// Change the current state
 function changeState(newState) {
+
+    if (state === newState) return;
+
     console.log(state + " -> " + newState);
 
-    if (newState === "DONE") {
-        console.log(
-            "wash done: water " + (totalWaterTime / 1000).toFixed(1) + " s (" +
-            waterUsed().toFixed(2) + " L), wasted " + (wastedWaterTime / 1000).toFixed(1) +
-            " s (" + waterWasted().toFixed(2) + " L), efficiency " +
-            waterEfficiency().toFixed(0) + "%"
-        );
-    }
-    note = "";
-
     state = newState;
+
     stateStart = millis();
 }
 
-// Time spent in current state
+
 function timeInState() {
+
     return millis() - stateStart;
 }
 
-// Total accumulated lathering time
-function latherTime() {
-    if (state === "LATHERING") {
-        return Math.min(
-            LATHER_TIME,
-            latherElapsed + millis() - latherStart
-        );
-    }
 
-    return latherElapsed;
-}
-
-// Remaining lathering time in seconds
-function latherRemaining() {
-    return Math.max(0, (LATHER_TIME - latherTime()) / 1000);
-}
-
-// Estimated water consumed in liters
-function waterUsed() {
-    return totalWaterTime / 1000 * FLOW_RATE_LPS;
-}
-
-// Estimated water wasted in liters
-function waterWasted() {
-    return wastedWaterTime / 1000 * FLOW_RATE_LPS;
-}
-
-// Estimated productive water usage in liters
-function productiveWater() {
-    return Math.max(0, waterUsed() - waterWasted());
-}
-
-// Water efficiency percentage
-function waterEfficiency() {
-    if (totalWaterTime === 0) {
-        return 100;
-    }
-
-    return 100 * (totalWaterTime - wastedWaterTime)
-        / totalWaterTime;
-}
-
-// Check whether current state is an error
 function isErrorState() {
+
     return errorStates.includes(state);
 }
 
-// Reset all timers for a new user
-function resetTimers() {
-    totalWaterTime = 0;
-    wastedWaterTime = 0;
+
+// ================================
+// LATHER TIMER
+// ================================
+
+function latherTime() {
+
+    return Math.min(
+        latherElapsed,
+        LATHER_TIME
+    );
+}
+
+
+function latherRemaining() {
+
+    return Math.max(
+        0,
+        (LATHER_TIME - latherElapsed) / 1000
+    );
+}
+
+
+// ================================
+// WATER STATISTICS HELPERS
+// ================================
+
+function waterUsed() {
+
+    return totalWaterTime / 1000 * FLOW_RATE_LPS;
+}
+
+
+function waterWasted() {
+
+    return wastedWaterTime / 1000 * FLOW_RATE_LPS;
+}
+
+
+function productiveWater() {
+
+    return waterUsed() - waterWasted();
+}
+
+
+function waterEfficiency() {
+
+    if (totalWaterTime === 0) {
+
+        return 100;
+
+    }
+
+    return 100 *
+        (totalWaterTime - wastedWaterTime)
+        / totalWaterTime;
+}
+
+
+// ================================
+// RESET
+// ================================
+
+function resetMachine() {
+
+    state = "IDLE";
+
+    stateStart = millis();
+    lastUpdate = millis();
+
     wetTime = 0;
     rinseTime = 0;
 
+    wetWaterTime = 0;
+    rinseWaterTime = 0;
+
     latherElapsed = 0;
-    latherStart = 0;
-}
 
-// Track water usage between frames
-function trackWater(dt) {
+    totalWaterTime = 0;
+    wastedWaterTime = 0;
 
-    // No water consumption when faucet is off
-    if (!prevW) {
-        return;
-    }
+    noHandsTime = 0;
+    noHandsWarning = false;
 
-    // Always count running water
-    totalWaterTime += dt;
+    soapWarningUntil = 0;
 
-    // Wetting only counts with hands under water
-    if (
-        prevH &&
-        (state === "WETTING" || state === "LONG_WET")
-    ) {
-        wetTime += dt;
-    }
+    resetHandDetection();
 
-    // Rinsing only counts with hands under water
-    if (
-        prevH &&
-        (state === "RINSING" || state === "LONG_RINSE")
-    ) {
-        rinseTime += dt;
-    }
+    prevW = W;
+    prevP = P;
+    prevH = H;
 
-    // Determine whether water is being used productively
-    let productive = prevH && (
-        state === "WETTING" ||
-        state === "RINSING"
-    );
+    // If the faucet is currently running,
+    // begin wetting immediately after reset.
 
-    // Water outside productive conditions is wasted
-    if (!productive) {
-        wastedWaterTime += dt;
+    if (W) {
+
+        changeState("WETTING");
+
     }
 }
 
-// Main state machine
+
+// ================================
+// SOAP WARNING
+// ================================
+
+function triggerSoapWarning() {
+
+    soapWarningUntil = millis() + 1500;
+
+}
+
+
+function showSoapWarning() {
+
+    return millis() < soapWarningUntil;
+}
+
+
+// ================================
+// WATER AND TIME TRACKING
+// ================================
+
+function trackTime(dt) {
+
+    // Use previous sensor values because
+    // they represent the elapsed interval.
+
+    if (prevW) {
+
+        totalWaterTime += dt;
+
+        // Track continuous water use
+        // during the wetting phase.
+
+        if (
+            state === "WETTING" ||
+            state === "LONG_WET"
+        ) {
+
+            wetWaterTime += dt;
+
+            if (prevH) {
+
+                wetTime += dt;
+
+            }
+        }
+
+        // Track water use during rinsing.
+
+        if (
+            state === "RINSING" ||
+            state === "LONG_RINSE"
+        ) {
+
+            rinseWaterTime += dt;
+
+            if (prevH) {
+
+                rinseTime += dt;
+
+            }
+        }
+
+        // Water running without hands
+        // is immediately considered waste.
+
+        if (!prevH) {
+
+            noHandsTime += dt;
+
+        }
+
+        else {
+
+            noHandsTime = 0;
+
+        }
+
+        // Productive water is water used
+        // with hands present during the
+        // appropriate wetting/rinsing period.
+
+        let productive = false;
+
+        if (
+            prevH &&
+            state === "WETTING" &&
+            wetWaterTime <= MAX_WET_TIME
+        ) {
+
+            productive = true;
+
+        }
+
+        if (
+            prevH &&
+            state === "RINSING" &&
+            rinseWaterTime <= MAX_RINSE_TIME
+        ) {
+
+            productive = true;
+
+        }
+
+        if (!productive) {
+
+            wastedWaterTime += dt;
+
+        }
+    }
+
+    else {
+
+        noHandsTime = 0;
+
+    }
+
+    // Lather timer only progresses
+    // while water is off.
+
+    if (
+        state === "LATHERING" &&
+        !prevW
+    ) {
+
+        latherElapsed += dt;
+
+        latherElapsed = Math.min(
+            latherElapsed,
+            LATHER_TIME
+        );
+
+    }
+}
+
+
+// ================================
+// STARTING PHASES
+// ================================
+
+function startWetting() {
+
+    wetWaterTime = 0;
+    wetTime = 0;
+
+    changeState("WETTING");
+}
+
+
+function startRinsing() {
+
+    rinseWaterTime = 0;
+    rinseTime = 0;
+
+    changeState("RINSING");
+}
+
+
+// ================================
+// MAIN STATE MACHINE
+// ================================
+
 function updateMachine() {
 
-    // Calculate elapsed time since previous update
-    const now = millis();
-    const dt = now - lastUpdate;
+    let now = millis();
+
+    let dt = Math.max(
+        0,
+        now - lastUpdate
+    );
+
     lastUpdate = now;
 
-    // Track water usage before changing states
-    trackWater(dt);
+    trackTime(dt);
 
-    // Detect sensor transitions
-    let waterOn = !prevW && W;
-    let waterOff = prevW && !W;
 
-    let soapPressed = !prevP && P;
+    // Detect rising and falling edges.
 
-    const stateBefore = state;
+    let waterOn = W && !prevW;
+
+    let waterOff = !W && prevW;
+
+    let soapPressed = P && !prevP;
+
+
+    // Reset the continuous no-hands timer
+    // when hands return or water stops.
+
+    if (!W || H) {
+
+        noHandsTime = 0;
+
+    }
+
+    noHandsWarning =
+        W &&
+        !H &&
+        noHandsTime >= NO_HANDS_WARNING_TIME;
+
+
+    // ============================
+    // STATE TRANSITIONS
+    // ============================
 
     switch (state) {
 
+
+        // ------------------------
+        // WAITING
+        // ------------------------
+
         case "IDLE":
 
-            if (waterOn) {
-                changeState("WETTING");
+            if (W) {
+
+                startWetting();
+
             }
 
             else if (soapPressed) {
+
                 changeState("NO_WATER");
+
             }
 
             break;
 
+
+        // ------------------------
+        // SOAP BEFORE WATER
+        // ------------------------
 
         case "NO_WATER":
 
-            if (waterOn) {
-                changeState("WETTING");
+            if (W) {
+
+                startWetting();
+
+            }
+
+            else if (soapPressed) {
+
+                triggerSoapWarning();
+
             }
 
             break;
 
+
+        // ------------------------
+        // WETTING
+        // ------------------------
 
         case "WETTING":
 
             if (waterOff) {
 
                 if (wetTime >= MIN_WET_TIME) {
+
                     changeState("READY_SOAP");
+
                 }
 
                 else {
+
                     changeState("SHORT_WET");
+
                 }
             }
 
-            else if (timeInState() >= MAX_WET_TIME) {
+            else if (
+                W &&
+                wetWaterTime > MAX_WET_TIME
+            ) {
+
                 changeState("LONG_WET");
+
+            }
+
+            if (soapPressed) {
+
+                triggerSoapWarning();
+
             }
 
             break;
 
+
+        // ------------------------
+        // STOPPED WETTING TOO EARLY
+        // ------------------------
 
         case "SHORT_WET":
 
-            if (waterOn) {
-                changeState("WETTING");
+            if (W) {
+
+                startWetting();
+
+            }
+
+            if (soapPressed) {
+
+                triggerSoapWarning();
+
             }
 
             break;
 
+
+        // ------------------------
+        // WETTING TOO LONG
+        // ------------------------
 
         case "LONG_WET":
 
             if (waterOff) {
 
                 if (wetTime >= MIN_WET_TIME) {
+
                     changeState("READY_SOAP");
+
                 }
 
                 else {
+
                     changeState("SHORT_WET");
+
                 }
+            }
+
+            if (soapPressed) {
+
+                triggerSoapWarning();
+
             }
 
             break;
 
+
+        // ------------------------
+        // READY FOR SOAP
+        // ------------------------
 
         case "READY_SOAP":
 
-            if (waterOn) {
+            if (W) {
+
                 changeState("NO_SOAP");
-            }
 
-            else if (soapPressed) {
-                latherElapsed = 0;
-                latherStart = now;
+                if (soapPressed) {
 
-                changeState("LATHERING");
-            }
+                    triggerSoapWarning();
 
-            break;
-
-
-        case "NO_SOAP":
-
-            if (waterOff) {
-                changeState("READY_SOAP");
-            }
-
-            break;
-
-
-        case "LATHERING":
-
-            // User has completed 20 seconds
-            if (latherTime() >= LATHER_TIME) {
-                latherElapsed = LATHER_TIME;
-
-                changeState("LATHER_DONE");
-
-                if (waterOn) {
-                    changeState("RINSING");
                 }
             }
 
-            // Water turned on too early
-            else if (waterOn) {
-                latherElapsed = latherTime();
+            else if (soapPressed) {
 
-                changeState("SHORT_LATHER");
+                latherElapsed = 0;
+
+                changeState("LATHERING");
+
             }
-
-            // Additional soap is ignored (scrub progress never goes back)
 
             break;
 
+
+        // ------------------------
+        // WATER ON BEFORE SOAP
+        // ------------------------
+
+        case "NO_SOAP":
+
+            if (!W) {
+
+                changeState("READY_SOAP");
+
+            }
+
+            if (soapPressed) {
+
+                triggerSoapWarning();
+
+            }
+
+            break;
+
+
+        // ------------------------
+        // SCRUBBING
+        // ------------------------
+
+        case "LATHERING":
+
+            if (latherElapsed >= LATHER_TIME) {
+
+                latherElapsed = LATHER_TIME;
+
+                if (W) {
+
+                    startRinsing();
+
+                }
+
+                else {
+
+                    changeState("LATHER_DONE");
+
+                }
+            }
+
+            else if (W) {
+
+                changeState("SHORT_LATHER");
+
+            }
+
+            // Extra soap is ignored.
+
+            break;
+
+
+        // ------------------------
+        // WATER ON DURING SCRUBBING
+        // ------------------------
 
         case "SHORT_LATHER":
 
-            // Resume lathering when water is turned off
-            if (waterOff) {
-                latherStart = now;
+            // Timer remains paused
+            // while water is running.
+
+            if (!W) {
 
                 changeState("LATHERING");
+
             }
 
             break;
 
+
+        // ------------------------
+        // SCRUBBING COMPLETE
+        // ------------------------
 
         case "LATHER_DONE":
 
-            // Extra soap here is ignored too
-            if (waterOn) {
-                changeState("RINSING");
+            if (W) {
+
+                startRinsing();
+
             }
+
+            // Extra soap is ignored.
 
             break;
 
+
+        // ------------------------
+        // RINSING
+        // ------------------------
 
         case "RINSING":
 
-            // Water off: done only if hands were actually rinsed;
-            // otherwise back to waiting for a rinse
             if (waterOff) {
-                changeState(rinseTime >= MIN_RINSE_TIME ? "DONE" : "LATHER_DONE");
+
+                if (rinseTime >= MIN_RINSE_TIME) {
+
+                    changeState("DONE");
+
+                }
+
+                else {
+
+                    changeState("LATHER_DONE");
+
+                }
             }
 
-            else if (timeInState() >= MAX_RINSE_TIME) {
+            else if (
+                W &&
+                rinseWaterTime > MAX_RINSE_TIME
+            ) {
+
                 changeState("LONG_RINSE");
+
             }
 
             break;
 
+
+        // ------------------------
+        // RINSING TOO LONG
+        // ------------------------
 
         case "LONG_RINSE":
 
-            // Water off: done only if hands were actually rinsed;
-            // otherwise back to waiting for a rinse
             if (waterOff) {
-                changeState(rinseTime >= MIN_RINSE_TIME ? "DONE" : "LATHER_DONE");
+
+                if (rinseTime >= MIN_RINSE_TIME) {
+
+                    changeState("DONE");
+
+                }
+
+                else {
+
+                    changeState("LATHER_DONE");
+
+                }
             }
 
             break;
 
+
+        // ------------------------
+        // HANDWASHING COMPLETE
+        // ------------------------
 
         case "DONE":
 
-            // With autoReset off (animation page), only the reset key leaves DONE
-            if (autoReset && waterOn) {
-                resetTimers();
-
-                changeState("WETTING");
-            }
-
-            else if (autoReset && timeInState() >= DONE_TIME) {
-                resetTimers();
-
-                changeState("IDLE");
-            }
+            // Wait for manual reset using R.
+            // Extra soap is ignored.
 
             break;
+
     }
 
-    // Soap pressed at the wrong time (state didn't change)
-    if (soapPressed && state === stateBefore && wrongSoapStates.includes(state)) {
-        note = "Not yet";
-        noteTime = now;
-    }
 
-    trackVisibleWaste(now);
+    // Save previous sensor values.
 
-    // Store sensor values for next frame
     prevW = W;
     prevP = P;
     prevH = H;
-}
-
-
-// Visible waste: water on in a waste state, or water on with no hands
-// during wetting/rinsing for longer than HANDS_GRACE_TIME
-function trackVisibleWaste(now) {
-    if (W && !H) {
-        if (handsOutSince === null) handsOutSince = now;
-    }
-    else {
-        handsOutSince = null;
-    }
-
-    const dryWaste = (state === "WETTING" || state === "RINSING") &&
-        handsOutSince !== null && now - handsOutSince >= HANDS_GRACE_TIME;
-    const wasting = W && (wasteStates.includes(state) || dryWaste);
-
-    if (wasting) {
-        if (wastingSince === null) wastingSince = now;
-    }
-    else {
-        wastingSince = null;
-    }
-}
-
-// Start a fresh wash (R key); matches the faucet's current position
-function resetWash() {
-    resetTimers();
-    changeState(W ? "WETTING" : "IDLE");
-}
-
-// Read-only view of the machine for the scenes
-function snapshot() {
-    // wetting/rinsing progress counts only time with hands under the water
-    let t = timeInState();
-    if (state === "WETTING") t = wetTime;
-    if (state === "RINSING") t = rinseTime;
-
-    return {
-        state: state,
-        t: t,
-        growth: Math.min(1, latherTime() / LATHER_TIME),
-        waterOn: W,
-        hands: H,
-        rinseMs: rinseTime, // total rinse so far (hands under), kept across stops
-        note: note,
-        noteAge: millis() - noteTime,
-        wasting: wastingSince !== null,
-        wastingMs: wastingSince === null ? 0 : millis() - wastingSince
-    };
 }

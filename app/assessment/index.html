@@ -1,136 +1,39 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>Handwashing Assessment</title>
-
-    <link rel="stylesheet" href="assessment.css">
-    <script src="../lib/p5.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handwashing Assessment</title>
+<link rel="stylesheet" href="assessment.css">
+<script src="../lib/p5.js"></script>
 </head>
-
 <body>
-
-    <!-- START SCREEN -->
-
-    <section id="start-screen" class="center-screen">
-
-        <h1>Handwashing Assessment</h1>
-
-        <p>
-            Wash your hands as you normally would.
-        </p>
-
-        <p>
-            Tap START when you are ready.
-        </p>
-
-        <button id="start-button" class="main-button">
-            START
-        </button>
-
-    </section>
-
-
-    <!-- ASSESSMENT IN PROGRESS -->
-
-    <section id="progress-screen"
-             class="center-screen" hidden>
-
-        <h1>Assessment in progress</h1>
-
-        <p>
-            Tap the button when you are finished.
-        </p>
-
-        <button id="done-button" class="main-button">
-            I'M DONE
-        </button>
-
-        <button id="reset-button"
-                class="reset-button">
-
-            <span>RESET</span>
-
-        </button>
-
-    </section>
-
-
-    <!-- RESULTS SCREEN -->
-
-    <section id="results-screen" hidden>
-
-        <h1>Your Handwashing Results</h1>
-
-        <div class="results-summary">
-
-            <div class="score-area">
-
-                <div id="score-number">0</div>
-
-                <div class="score-label">
-                    out of 100
-                </div>
-
-                <div id="score-rating"></div>
-
-                <div class="score-disclaimer">
-                    Practice score
-                </div>
-
-            </div>
-
-            <div id="score-breakdown"></div>
-
-        </div>
-
-
-        <div class="feedback-area">
-
-            <h2>How to improve</h2>
-
-            <div id="feedback-list"></div>
-
-        </div>
-
-
-        <div class="water-stats">
-
-            <span id="water-used"></span>
-            <span id="water-wasted"></span>
-
-        </div>
-
-
-        <div class="results-footer">
-
-            <button id="retry-button"
-                    class="small-button">
-                TRY AGAIN
-            </button>
-
-            <span class="disclaimer">
-                Scrubbing movement, hand coverage,
-                and drying are not sensor-verified.
-            </span>
-
-        </div>
-
-    </section>
-
-
-    <script src="../core/config.js"></script>
-    <script src="../core/sensors.js"></script>
-    <script src="../core/machine.js"></script>
-
-    <script src="assessment.js"></script>
-    <script src="../shared/navigation.js"></script>
-
+<section id="start" class="center">
+<h1>Handwashing Assessment</h1><p>Wash your hands as you normally would.</p><p>Tap START when you are ready.</p>
+<button class="main" id="start-button">START</button>
+</section>
+<section id="progress" class="center" hidden>
+<h1>Assessment in progress</h1><p>Tap the button when you are finished.</p>
+<button class="main" id="done-button">I'M DONE</button>
+<button class="reset" id="reset-button"><span>RESET</span></button>
+</section>
+<section id="results" class="page" hidden>
+<h1>Your Handwashing Results</h1>
+<div class="summary"><div class="score"><strong id="score-number">0</strong><div>out of 100</div><b id="score-rating"></b><small>Prototype practice score</small></div><div id="breakdown"></div></div>
+<div class="water"><span id="water-used"></span><span id="water-wasted"></span></div>
+<p class="limitation">Scrubbing time is estimated; actual rubbing, hand coverage and drying are not assessed. Water amounts are simulated.</p>
+<footer><button id="retry-button">TRY AGAIN</button><button class="primary" id="feedback-button">VIEW FEEDBACK →</button></footer>
+</section>
+<section id="feedback" class="page" hidden>
+<h1>Personalized feedback</h1>
+<div id="feedback-cards"></div>
+<div id="page-number" aria-live="polite"></div>
+<footer><button id="score-button">← SCORE</button><button id="prev-button">← PREVIOUS</button><button class="primary" id="next-button">NEXT →</button><button id="feedback-retry">TRY AGAIN</button></footer>
+</section>
+<script src="../core/config.js"></script>
+<script src="../core/sensors.js"></script>
+<script src="../core/machine.js"></script>
+<script src="assessment.js"></script>
+<script src="../shared/navigation.js"></script>
 </body>
 </html>
-
-\

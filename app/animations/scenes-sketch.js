@@ -1,19 +1,41 @@
 
-const allScenes = {
-    rocket: rocketScene,
-    pot: potScene
-};
+// ========================================
+// REGISTER ANIMATION SCENES
+// ========================================
 
-const current =
-    new URLSearchParams(location.search).get("scene") ||
-    "rocket";
+const allScenes = {};
+
+if (typeof rocketScene !== "undefined") {
+    allScenes.rocket = rocketScene;
+}
+
+if (typeof potScene !== "undefined") {
+    allScenes.pot = potScene;
+}
+
+if (typeof firetruckScene !== "undefined") {
+    allScenes.firetruck = firetruckScene;
+}
+
+
+// ========================================
+// SELECT CURRENT SCENE
+// ========================================
+
+const params = new URLSearchParams(
+    window.location.search
+);
+
+const sceneName = params.get("scene") || "rocket";
+
+let currentScene = allScenes[sceneName];
 
 const BASE_W = DISPLAY_WIDTH;
 const BASE_H = DISPLAY_HEIGHT;
 
-let showDebug = true;
+let showDebug = false;
+let wastingSince = null;
 
-// States associated with excessive water use.
 const wasteStates = [
     "LONG_WET",
     "NO_SOAP",
@@ -21,310 +43,502 @@ const wasteStates = [
     "LONG_RINSE"
 ];
 
-// Continuous water waste tracking.
-let wastingSince = null;
 
-// Reset button.
+// ========================================
+// DISPLAY VARIABLES
+// ========================================
+
+let mainCanvas;
 let resetButton;
-let resetButtonVisual;
+let resetVisual;
+
+let canvasScale = 1;
+let offsetX = 0;
+let offsetY = 0;
 
 
+// ========================================
 // SETUP
+// ========================================
 
 function setup() {
-    createCanvas(windowWidth, windowHeight);
+
+    mainCanvas = createCanvas(
+        windowWidth,
+        windowHeight
+    );
+
+    pixelDensity(1);
+    frameRate(60);
 
     stateStart = millis();
     lastUpdate = millis();
 
     createResetButton();
+    updateCanvasLayout();
 }
 
 
-function windowResized() {
-    resizeCanvas(windowWidth, windowHeight);
+// ========================================
+// MAIN DRAW LOOP
+// ========================================
+
+function draw() {
+
+    updateSensors();
+    updateMachine();
+
+    background(0);
+
+    updateCanvasLayout();
+
+    const s = snapshot();
+
+    push();
+
+    translate(offsetX, offsetY);
+    scale(canvasScale);
+
+    if (!currentScene) {
+
+        drawSceneError(
+            "Animation could not be loaded: " +
+            sceneName
+        );
+
+    } else {
+
+        try {
+
+            push();
+
+            // Support scenes with different
+            // native drawing widths.
+
+            const sceneWidth =
+                currentScene.w || BASE_W;
+
+            translate(
+                (BASE_W - sceneWidth) / 2,
+                0
+            );
+
+            currentScene.draw(s);
+
+            pop();
+
+        } catch (error) {
+
+            console.error(
+                "Animation error:",
+                sceneName,
+                error
+            );
+
+            pop();
+
+            drawSceneError(error.message);
+
+        }
+    }
+
+    if (showDebug) {
+        drawDebugOverlay(s);
+    }
+
+    pop();
+
     positionResetButton();
 }
 
 
-// ANIMATION DATA
+// ========================================
+// CREATE SHARED STATE SNAPSHOT
+// ========================================
 
 function snapshot() {
-    let now = millis();
 
-    // Determine whether water is being used productively.
-    let productive = W && H && (
+    const now = millis();
+
+    const wetPhase = [
+        "WETTING",
+        "SHORT_WET",
+        "LONG_WET"
+    ].includes(state);
+
+    const rinsePhase = [
+        "RINSING",
+        "LONG_RINSE"
+    ].includes(state);
+
+    const latherPhase = [
+        "LATHERING",
+        "SHORT_LATHER",
+        "LATHER_DONE"
+    ].includes(state);
+
+
+    // Determine whether the running
+    // water is being used productively.
+
+    const productive =
+        W &&
+        H &&
         (
-            state === "WETTING" &&
-            wetWaterTime <= MAX_WET_TIME
-        ) ||
-        (
-            state === "RINSING" &&
-            rinseWaterTime <= MAX_RINSE_TIME
-        )
-    );
+            (
+                state === "WETTING" &&
+                wetWaterTime <= MAX_WET_TIME
+            )
+            ||
+            (
+                state === "RINSING" &&
+                rinseWaterTime <= MAX_RINSE_TIME
+            )
+        );
 
-    let wasting = W && !productive;
+    const wasting = W && !productive;
 
-    // Track the duration of continuous water waste.
+
+    // Track continuous water waste.
+
     if (wasting) {
+
         if (wastingSince === null) {
             wastingSince = now;
         }
+
     } else {
+
         wastingSince = null;
     }
 
-    let wastingMs = wastingSince === null
+    const wastingMs =
+        wastingSince === null
         ? 0
         : now - wastingSince;
 
-    // Use actual handwashing time, rather than
-    // simply the amount of time the faucet is on.
+
+    // Time supplied to each animation.
+
     let t = timeInState();
 
-    if (
-        state === "WETTING" ||
-        state === "LONG_WET"
-    ) {
+    if (wetPhase) {
+
         t = wetTime;
-    }
 
-    if (
-        state === "RINSING" ||
-        state === "LONG_RINSE"
-    ) {
+    } else if (rinsePhase) {
+
         t = rinseTime;
-    }
 
-    if (
-        state === "LATHERING" ||
-        state === "SHORT_LATHER"
-    ) {
+    } else if (latherPhase) {
+
         t = latherElapsed;
     }
 
-    // Scrubbing progress from 0 to 1.
-    let growth = constrain(
+
+    // Normalized animation progress.
+
+    const wetProgress = constrain(
+        wetTime / MIN_WET_TIME,
+        0,
+        1
+    );
+
+    const growth = constrain(
         latherElapsed / LATHER_TIME,
         0,
         1
     );
 
-    // Incorrect soap usage feedback.
-    let note = showSoapWarning();
+    const rinseProgress = constrain(
+        rinseTime / MIN_RINSE_TIME,
+        0,
+        1
+    );
 
-    let noteAge = note
+
+    // Temporary soap warning.
+
+    const note = showSoapWarning();
+
+    const noteAge = note
         ? Math.max(
             0,
             now - (soapWarningUntil - 1500)
         )
-        : Infinity;
+        : 0;
+
+
+    // Shared interface for all animations.
 
     return {
+
         state: state,
+
         t: t,
 
         waterOn: W,
+
+        hotWaterOn: hotWaterOn,
+        coldWaterOn: coldWaterOn,
+
         hands: H,
         soap: P,
 
-        hotWater: hotWaterOn,
-        coldWater: coldWaterOn,
+        wetMs: wetTime,
+        wetProgress: wetProgress,
 
+        latherMs: latherElapsed,
         growth: growth,
 
-        wetMs: wetTime,
         rinseMs: rinseTime,
-        latherMs: latherElapsed,
+        rinseProgress: rinseProgress,
 
         wasting: wasting,
         wastingMs: wastingMs,
 
+        productive: productive,
+
         note: note,
         noteAge: noteAge,
 
-        totalWaterMs: totalWaterTime,
-        wastedWaterMs: wastedWaterTime,
+        waterUsed: waterUsed(),
+        waterWasted: waterWasted(),
 
         noHandsWarning: noHandsWarning
     };
 }
 
 
-// MAIN DRAW LOOP
+// ========================================
+// CANVAS LAYOUT
+// ========================================
 
-function draw() {
-    updateSensors();
-    updateMachine();
+function updateCanvasLayout() {
 
-    const s = snapshot();
-
-    const k = min(
+    canvasScale = Math.min(
         width / BASE_W,
         height / BASE_H
     );
 
-    push();
+    offsetX =
+        (width - BASE_W * canvasScale) / 2;
 
-    translate(
-        (width - BASE_W * k) / 2,
-        (height - BASE_H * k) / 2
+    offsetY =
+        (height - BASE_H * canvasScale) / 2;
+}
+
+
+function windowResized() {
+
+    resizeCanvas(
+        windowWidth,
+        windowHeight
     );
 
-    scale(k);
-
-    // Select the animation.
-    const allScenes = {
-        rocket: rocketScene,
-        pot: potScene,
-        firetruck: firetruckScene
-    };
-
-    push();
-
-    translate(
-        (BASE_W - (sc.w || BASE_W)) / 2,
-        0
-    );
-
-    sc.draw(s);
-
-    pop();
-
-    // Optional debugging information.
-    if (showDebug) {
-        drawDebugInfo(s);
-    }
-
-    pop();
-
+    updateCanvasLayout();
     positionResetButton();
 }
 
 
-// DEBUG INFORMATION
+// ========================================
+// RESET ANIMATION VISUALS
+// ========================================
 
-function drawDebugInfo(s) {
-    noStroke();
+function resetSceneVisuals() {
 
-    fill(0, 180);
-    rect(5, BASE_H - 30, 620, 25, 5);
+    // Rocket animation
 
-    fill(255);
-    textAlign(LEFT, CENTER);
-    textSize(12);
+    if (typeof rocketScene !== "undefined") {
 
-    text(
-        s.state +
-        "   W=" + Number(W) +
-        " P=" + Number(P) +
-        " H=" + Number(H) +
-        "   Water: " +
-        (totalWaterTime / 1000).toFixed(1) +
-        "s   Wasted: " +
-        (wastedWaterTime / 1000).toFixed(1) +
-        "s",
-        12,
-        BASE_H - 17
-    );
+        Object.assign(rocketScene, {
+
+            sky: 0,
+            fuel: 0,
+            aim: 0,
+            puddle: 0,
+
+            launchFuel: 0,
+            lift: 0,
+            flash: 0,
+
+            arrivedAt: 0,
+            lastMode: null,
+            starSpeed: 0
+        });
+    }
+
+
+    // Plant animation
+
+    if (typeof potScene !== "undefined") {
+
+        Object.assign(potScene, {
+
+            showGrowth: 0,
+            showDroop: 0,
+            showSun: 0,
+            showRain: 0,
+            showBloom: 0,
+            showDark: 0,
+
+            sky: 0,
+
+            lastExpr: null,
+            exprSince: 0,
+
+            drops: []
+        });
+    }
+
+
+    // Firetruck animation
+
+    if (
+        typeof firetruckScene !== "undefined" &&
+        typeof firetruckScene.reset === "function"
+    ) {
+
+        firetruckScene.reset();
+        firetruckScene.resetArmed = false;
+    }
+
+
+    wastingSince = null;
 }
 
 
-// RESET BUTTON
+// ========================================
+// RESET ENTIRE ANIMATION
+// ========================================
+
+function resetAnimation() {
+
+    updateSensors();
+
+    resetMachine();
+
+    resetSceneVisuals();
+}
+
+
+// ========================================
+// CREATE TOUCHSCREEN RESET BUTTON
+// ========================================
 
 function createResetButton() {
-    // Invisible clickable region.
+
     resetButton = document.createElement("button");
 
     resetButton.type = "button";
-    resetButton.tabIndex = -1;
-    resetButton.setAttribute("aria-label", "Reset");
 
     resetButton.style.position = "fixed";
     resetButton.style.zIndex = "1000";
     resetButton.style.background = "transparent";
     resetButton.style.border = "none";
-    resetButton.style.padding = "0";
     resetButton.style.margin = "0";
-    resetButton.style.outline = "none";
+    resetButton.style.padding = "0";
     resetButton.style.cursor = "pointer";
     resetButton.style.touchAction = "manipulation";
-    resetButton.style.userSelect = "none";
+
     resetButton.style.webkitTapHighlightColor =
         "transparent";
 
-    // Visible part of the reset button.
-    resetButtonVisual = document.createElement("span");
 
-    resetButtonVisual.textContent = "RESET";
+    // Visible portion of the button.
 
-    resetButtonVisual.style.position = "absolute";
-    resetButtonVisual.style.backgroundColor = "#3c3c3c";
-    resetButtonVisual.style.color = "#ffffff";
-    resetButtonVisual.style.border = "1px solid #999999";
-    resetButtonVisual.style.borderRadius = "6px";
-    resetButtonVisual.style.fontFamily = "monospace";
-    resetButtonVisual.style.fontSize = "16px";
-    resetButtonVisual.style.boxSizing = "border-box";
+    resetVisual = document.createElement("span");
 
-    resetButtonVisual.style.display = "flex";
-    resetButtonVisual.style.alignItems = "center";
-    resetButtonVisual.style.justifyContent = "center";
-    resetButtonVisual.style.pointerEvents = "none";
+    resetVisual.textContent = "RESET";
 
-    resetButton.appendChild(resetButtonVisual);
+    resetVisual.style.position = "absolute";
+
+    resetVisual.style.display = "flex";
+
+    resetVisual.style.alignItems = "center";
+    resetVisual.style.justifyContent = "center";
+
+    resetVisual.style.background = "#3c3c3c";
+
+    resetVisual.style.border =
+        "1px solid #999999";
+
+    resetVisual.style.borderRadius = "6px";
+
+    resetVisual.style.color = "#ffffff";
+
+    resetVisual.style.fontFamily = "monospace";
+
+    resetVisual.style.pointerEvents = "none";
+
+    resetVisual.style.boxSizing = "border-box";
+
+    resetButton.appendChild(resetVisual);
+
     document.body.appendChild(resetButton);
 
+
     // Visual feedback when pressed.
+
+    function pressed() {
+
+        resetVisual.style.background = "#777777";
+
+        resetVisual.style.borderColor =
+            "#ffffff";
+    }
+
+    function released() {
+
+        resetVisual.style.background = "#3c3c3c";
+
+        resetVisual.style.borderColor =
+            "#999999";
+    }
+
+
     resetButton.addEventListener(
         "pointerdown",
-        function() {
-            resetButtonVisual.style.backgroundColor =
-                "#777777";
-
-            resetButtonVisual.style.borderColor =
-                "#ffffff";
-        }
+        pressed
     );
 
     resetButton.addEventListener(
         "pointerup",
-        restoreResetColor
+        released
     );
 
     resetButton.addEventListener(
         "pointerleave",
-        restoreResetColor
+        released
     );
 
     resetButton.addEventListener(
         "pointercancel",
-        restoreResetColor
+        released
     );
 
     resetButton.addEventListener(
         "lostpointercapture",
-        restoreResetColor
+        released
     );
 
     window.addEventListener(
         "blur",
-        restoreResetColor
+        released
     );
 
-    // Reset the handwashing machine.
+
+    // Reset when tapped.
+
     resetButton.addEventListener(
         "click",
         function(event) {
+
             event.preventDefault();
 
-            updateSensors();
-            resetMachine();
+            resetAnimation();
 
-            wastingSince = null;
-
-            resetSceneVisuals();
+            released();
 
             resetButton.blur();
         }
@@ -334,115 +548,202 @@ function createResetButton() {
 }
 
 
-// RESET BUTTON COLOR
-
-function restoreResetColor() {
-    resetButtonVisual.style.backgroundColor =
-        "#3c3c3c";
-
-    resetButtonVisual.style.borderColor =
-        "#999999";
-}
-
-
-// RESET ANIMATION VISUALS
-
-function resetSceneVisuals() {
-    // Rocket animation.
-    rocketScene.sky = null;
-    rocketScene.fuel = 0;
-    rocketScene.aim = 0;
-    rocketScene.puddle = 0;
-    rocketScene.launchFuel = 0;
-    rocketScene.lift = 0;
-    rocketScene.flash = 0;
-    rocketScene.arrivedAt = -Infinity;
-    rocketScene.lastMode = "";
-    rocketScene.starSpeed = 0;
-
-    // Pot animation.
-    potScene.showGrowth = 0;
-    potScene.showDroop = 0.3;
-    potScene.showSun = 0;
-    potScene.showRain = 0;
-    potScene.showBloom = 0;
-    potScene.showDark = 0;
-    potScene.sky = null;
-    potScene.lastExpr = "";
-    potScene.exprSince = millis();
-    potScene.drops = [];
-}
-
-
+// ========================================
 // POSITION RESET BUTTON
+// ========================================
 
 function positionResetButton() {
-    const canvas = document.querySelector("canvas");
-    const bounds = canvas.getBoundingClientRect();
 
-    const k = Math.min(
-        bounds.width / BASE_W,
-        bounds.height / BASE_H
-    );
+    if (!resetButton || !mainCanvas) {
+        return;
+    }
 
-    const offsetX =
-        bounds.left +
-        (bounds.width - BASE_W * k) / 2;
+    const bounds =
+        mainCanvas.elt.getBoundingClientRect();
 
-    const offsetY =
-        bounds.top +
-        (bounds.height - BASE_H * k) / 2;
 
-    // Visible button.
-    const buttonX = 650;
-    const buttonY = 430;
-    const buttonWidth = 130;
-    const buttonHeight = 40;
-
-    // Enlarged invisible hitbox.
-    const hitboxPadding = 10;
+    // Invisible 150 x 60 touch target.
 
     resetButton.style.left =
-        (offsetX +
-        (buttonX - hitboxPadding) * k) + "px";
+        (
+            bounds.left +
+            offsetX +
+            640 * canvasScale
+        ) + "px";
 
     resetButton.style.top =
-        (offsetY +
-        (buttonY - hitboxPadding) * k) + "px";
+        (
+            bounds.top +
+            offsetY +
+            420 * canvasScale
+        ) + "px";
 
     resetButton.style.width =
-        ((buttonWidth + 2 * hitboxPadding) * k) + "px";
+        (150 * canvasScale) + "px";
 
     resetButton.style.height =
-        ((buttonHeight + 2 * hitboxPadding) * k) + "px";
+        (60 * canvasScale) + "px";
 
-    resetButtonVisual.style.left =
-        (hitboxPadding * k) + "px";
 
-    resetButtonVisual.style.top =
-        (hitboxPadding * k) + "px";
+    // Visible 130 x 40 button.
 
-    resetButtonVisual.style.width =
-        (buttonWidth * k) + "px";
+    resetVisual.style.left =
+        (10 * canvasScale) + "px";
 
-    resetButtonVisual.style.height =
-        (buttonHeight * k) + "px";
+    resetVisual.style.top =
+        (10 * canvasScale) + "px";
+
+    resetVisual.style.width =
+        (130 * canvasScale) + "px";
+
+    resetVisual.style.height =
+        (40 * canvasScale) + "px";
+
+    resetVisual.style.fontSize =
+        (16 * canvasScale) + "px";
 }
 
 
-// ADDITIONAL KEYBOARD CONTROLS
+// ========================================
+// DEBUG OVERLAY
+// ========================================
 
-document.addEventListener("keydown", function(event) {
-    if (event.repeat) return;
+function drawDebugOverlay(s) {
 
-    // sensors.js already handles the machine reset.
-    if (event.code === RESET_KEY) {
-        wastingSince = null;
-        resetSceneVisuals();
+    push();
+
+    noStroke();
+
+    fill(0, 0, 0, 190);
+
+    rect(
+        10,
+        BASE_H - 60,
+        610,
+        50,
+        6
+    );
+
+    textFont("monospace");
+    textSize(12);
+    textAlign(LEFT, TOP);
+
+    fill(255);
+
+    text(
+        "STATE: " + s.state +
+        "   W: " + Number(W) +
+        "   P: " + Number(P) +
+        "   H: " + Number(H),
+
+        20,
+        BASE_H - 52
+    );
+
+    text(
+        "Wet: " +
+        (wetTime / 1000).toFixed(1) +
+
+        "s   Scrub: " +
+        (latherElapsed / 1000).toFixed(1) +
+
+        "s   Rinse: " +
+        (rinseTime / 1000).toFixed(1) +
+
+        "s",
+
+        20,
+        BASE_H - 35
+    );
+
+    pop();
+}
+
+
+// ========================================
+// ANIMATION ERROR SCREEN
+// ========================================
+
+function drawSceneError(message) {
+
+    push();
+
+    noStroke();
+
+    fill(25);
+
+    rect(
+        0,
+        0,
+        BASE_W,
+        BASE_H
+    );
+
+    textAlign(CENTER, CENTER);
+
+    fill(255, 120, 120);
+
+    textSize(26);
+
+    text(
+        "Animation error",
+        BASE_W / 2,
+        180
+    );
+
+    fill(230);
+
+    textSize(17);
+
+    text(
+        String(message),
+        50,
+        210,
+        BASE_W - 100,
+        100
+    );
+
+    fill(150);
+
+    textSize(14);
+
+    text(
+        "Check the browser console for details.",
+        BASE_W / 2,
+        340
+    );
+
+    pop();
+}
+
+
+// ========================================
+// KEYBOARD SHORTCUTS
+// ========================================
+
+document.addEventListener(
+    "keydown",
+    function(event) {
+
+        if (event.repeat) {
+            return;
+        }
+
+        // Toggle debug information.
+
+        if (event.code === "KeyD") {
+
+            showDebug = !showDebug;
+        }
+
+
+        // The shared sensor code already
+        // resets the state machine on R.
+        // We also reset the visual elements.
+
+        if (event.code === RESET_KEY) {
+
+            resetSceneVisuals();
+        }
     }
-
-    // D toggles the debug information.
-    if (event.code === "KeyD") {
-        showDebug = !showDebug;
-    }
-});
+);

@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Handwashing</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            background: #171717;
+            color: white;
+            font-family: Arial, sans-serif;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin: 0 0 8px;
+        }
+
+        p {
+            color: #aaaaaa;
+            font-size: 18px;
+            margin: 0 0 25px;
+        }
+
+        .options {
+            display: flex;
+            gap: 20px;
+            width: 92%;
+            justify-content: center;
+        }
+
+        .option {
+            flex: 1;
+            max-width: 220px;
+            height: 210px;
+            background: #303030;
+            border: 1px solid #555555;
+            border-radius: 14px;
+            color: white;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .option:active {
+            background: #666666;
+            border-color: white;
+        }
+
+        .emoji {
+            font-size: 60px;
+            display: block;
+            margin-bottom: 15px;
+        }
+
+        .name {
+            font-size: 24px;
+            font-weight: bold;
+            display: block;
+        }
+
+        .description {
+            font-size: 14px;
+            color: #aaaaaa;
+            display: block;
+            margin-top: 8px;
+        }
+
+        .exit {
+            margin-top: 30px;
+            width: 150px;
+            height: 45px;
+            background: #633333;
+            color: white;
+            border: 1px solid #aa7777;
+            border-radius: 8px;
+            font-size: 18px;
+            touch-action: manipulation;
+        }
+
+        .exit:active {
+            background: #aa5555;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Handwashing</h1>
+    <p>Select an interface</p>
+
+    <div class="options">
+
+        <button class="option"
+            onclick="location.href='scenes.html?scene=rocket'">
+
+            <span class="emoji">🚀</span>
+            <span class="name">Rocket</span>
+            <span class="description">Space adventure</span>
+
+        </button>
+
+        <button class="option"
+            onclick="location.href='scenes.html?scene=pot'">
+
+            <span class="emoji">🪴</span>
+            <span class="name">Plant</span>
+            <span class="description">Grow a flower</span>
+
+        </button>
+
+        <button class="option"
+            onclick="location.href='index.html'">
+
+            <span class="emoji">⚙️</span>
+            <span class="name">Debugger</span>
+            <span class="description">Test sensors</span>
+
+        </button>
+
+    </div>
+
+    <button class="exit" onclick="exitProgram()">
+        EXIT
+    </button>
+
+    <script>
+        async function exitProgram() {
+            try {
+                const response = await fetch("/exit", {
+                    method: "POST"
+                });
+
+                if (!response.ok) {
+                    throw new Error("Exit failed");
+                }
+            } catch (error) {
+                alert("Exit service unavailable.");
+            }
+        }
+    </script>
+
+</body>
+</html>

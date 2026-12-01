@@ -1,6 +1,6 @@
 
 // ================================
-// ASSESSMENT CONFIGURATION
+// SCORING CONFIGURATION
 // ================================
 
 const SCORE_WET = 15;
@@ -9,46 +9,82 @@ const SCORE_SCRUB = 30;
 const SCORE_RINSE = 25;
 const SCORE_CONSERVATION = 10;
 
-// Ten seconds of wasted water loses
-// all conservation points.
 const WASTE_LIMIT = 10000;
 
 
 // ================================
-// ASSESSMENT VARIABLES
+// ASSESSMENT STATE
 // ================================
 
-let assessmentFinished = false;
+// START, IN_PROGRESS, or RESULTS
+let assessmentStage = "START";
 
-let bestWetTime = 0;
-let bestRinseTime = 0;
-
-let soapApplied = false;
-let incorrectSoapCount = 0;
-
-let wetRetries = 0;
-let rinseRetries = 0;
-
-let scrubInterruptions = 0;
-let longWetOccurred = false;
-let longRinseOccurred = false;
-
-let previousAssessmentState = "IDLE";
-let previousAssessmentSoap = false;
+let assessmentStart = 0;
+let assessmentLastUpdate = 0;
+let assessmentDuration = 0;
 
 
 // ================================
-// P5 SETUP
+// RECORDED PERFORMANCE
+// ================================
+
+let observedWetTime = 0;
+let observedWetWaterTime = 0;
+
+let observedScrubTime = 0;
+
+let observedRinseTime = 0;
+let observedRinseWaterTime = 0;
+
+let observedTotalWaterTime = 0;
+let observedWastedWaterTime = 0;
+let observedNoHandsTime = 0;
+
+
+// ================================
+// BEHAVIOR TRACKING
+// ================================
+
+let observedSoapApplied = false;
+let observedSoapCount = 0;
+
+let soapBeforeWetting = false;
+let soapWithWaterOn = false;
+
+let rinseStarted = false;
+let earlyRinse = false;
+
+let waterLeftRunning = false;
+let excessiveWetting = false;
+let excessiveRinsing = false;
+
+let soapAppliedAt = 0;
+
+
+// Previous sensor values.
+let assessmentPrevW = false;
+let assessmentPrevP = false;
+let assessmentPrevH = false;
+
+
+// ================================
+// SETUP
 // ================================
 
 function setup() {
     noCanvas();
 
+    // Keep compatibility with the
+    // shared machine's timing functions.
     stateStart = millis();
     lastUpdate = millis();
 
     document
-        .getElementById("finish-button")
+        .getElementById("start-button")
+        .addEventListener("click", startAssessment);
+
+    document
+        .getElementById("done-button")
         .addEventListener("click", finishAssessment);
 
     document
@@ -59,7 +95,7 @@ function setup() {
         .getElementById("retry-button")
         .addEventListener("click", resetAssessment);
 
-    resetAssessment();
+    showScreen("START");
 }
 
 
@@ -68,543 +104,455 @@ function setup() {
 // ================================
 
 function draw() {
+
+    // Continue monitoring the sensors
+    // even before the assessment starts.
     updateSensors();
 
-    if (assessmentFinished) {
+    if (assessmentStage !== "IN_PROGRESS") {
         return;
     }
 
-    // Save the old state and soap edge.
-    let oldState = state;
+    recordPerformance();
+}
+
+
+// ================================
+// SCREEN NAVIGATION
+// ================================
+
+function showScreen(screen) {
+
+    assessmentStage = screen;
+
+    document
+        .getElementById("start-screen")
+        .hidden = screen !== "START";
+
+    document
+        .getElementById("progress-screen")
+        .hidden = screen !== "IN_PROGRESS";
+
+    document
+        .getElementById("results-screen")
+        .hidden = screen !== "RESULTS";
+}
+
+
+// ================================
+// CLEAR PREVIOUS PERFORMANCE
+// ================================
+
+function clearPerformance() {
+
+    assessmentStart = 0;
+    assessmentLastUpdate = 0;
+    assessmentDuration = 0;
+
+    observedWetTime = 0;
+    observedWetWaterTime = 0;
+
+    observedScrubTime = 0;
+
+    observedRinseTime = 0;
+    observedRinseWaterTime = 0;
+
+    observedTotalWaterTime = 0;
+    observedWastedWaterTime = 0;
+    observedNoHandsTime = 0;
+
+    observedSoapApplied = false;
+    observedSoapCount = 0;
+
+    soapBeforeWetting = false;
+    soapWithWaterOn = false;
+
+    rinseStarted = false;
+    earlyRinse = false;
+
+    waterLeftRunning = false;
+    excessiveWetting = false;
+    excessiveRinsing = false;
+
+    soapAppliedAt = 0;
+
+    assessmentPrevW = W;
+    assessmentPrevP = P;
+    assessmentPrevH = H;
+}
+
+
+// ================================
+// START ASSESSMENT
+// ================================
+
+function startAssessment() {
+
+    if (assessmentStage !== "START") {
+        return;
+    }
+
+    updateSensors();
+    clearPerformance();
+
+    assessmentStart = millis();
+    assessmentLastUpdate = millis();
+
+    // Start recording without displaying
+    // any timers or performance feedback.
+
+    showScreen("IN_PROGRESS");
+}
+
+
+// ================================
+// RECORD HANDWASHING PERFORMANCE
+// ================================
+
+function recordPerformance() {
+
+    let now = millis();
+
+    let dt = Math.max(
+        0,
+        now - assessmentLastUpdate
+    );
+
+    assessmentLastUpdate = now;
+
+    assessmentDuration =
+        now - assessmentStart;
+
+
+    // Record the previous interval
+    // before processing new input edges.
+
+    recordElapsedTime(dt);
+
+
+    // Detect a new soap press.
 
     let soapPressed =
-        P && !previousAssessmentSoap;
+        P && !assessmentPrevP;
 
-    // Track the best attempt before the
-    // state machine can reset phase timers.
-    bestWetTime = Math.max(
-        bestWetTime,
-        wetTime
-    );
+    if (soapPressed) {
 
-    bestRinseTime = Math.max(
-        bestRinseTime,
-        rinseTime
-    );
+        observedSoapCount++;
 
-    updateMachine();
+        // Use the first soap application
+        // to determine the handwashing sequence.
 
-    trackAssessment(
-        oldState,
-        soapPressed
-    );
+        if (!observedSoapApplied) {
 
-    updateLiveDisplay();
-}
+            observedSoapApplied = true;
+
+            soapAppliedAt = now;
+
+            soapBeforeWetting =
+                observedWetTime < MIN_WET_TIME;
+
+            soapWithWaterOn = W;
+        }
+    }
 
 
-// ================================
-// TRACK PERFORMANCE
-// ================================
+    // Rinsing begins when the user places
+    // their hands under running water
+    // after applying soap.
 
-function trackAssessment(oldState, soapPressed) {
-    bestWetTime = Math.max(
-        bestWetTime,
-        wetTime
-    );
-
-    bestRinseTime = Math.max(
-        bestRinseTime,
-        rinseTime
-    );
-
-    // Soap accepted at the correct stage.
     if (
-        oldState === "READY_SOAP" &&
-        state === "LATHERING"
+        observedSoapApplied &&
+        !rinseStarted &&
+        W &&
+        H
     ) {
-        soapApplied = true;
+
+        rinseStarted = true;
+
+        if (observedScrubTime < LATHER_TIME) {
+            earlyRinse = true;
+        }
     }
 
-    // Soap pressed before the correct stage.
+
+    // Save the current sensor values.
+
+    assessmentPrevW = W;
+    assessmentPrevP = P;
+    assessmentPrevH = H;
+}
+
+
+// ================================
+// TRACK ELAPSED TIME
+// ================================
+
+function recordElapsedTime(dt) {
+
+    // Water usage.
+
+    if (assessmentPrevW) {
+
+        observedTotalWaterTime += dt;
+
+        if (!assessmentPrevH) {
+            observedNoHandsTime += dt;
+        }
+
+
+        // WETTING:
+        // Water used before applying soap.
+
+        if (!observedSoapApplied) {
+
+            let previousTime =
+                observedWetWaterTime;
+
+            observedWetWaterTime += dt;
+
+            if (assessmentPrevH) {
+                observedWetTime += dt;
+            }
+
+            if (observedWetWaterTime > MAX_WET_TIME) {
+                excessiveWetting = true;
+            }
+
+            if (!assessmentPrevH) {
+
+                observedWastedWaterTime += dt;
+
+            } else {
+
+                let remainingAllowedTime =
+                    Math.max(
+                        0,
+                        MAX_WET_TIME - previousTime
+                    );
+
+                observedWastedWaterTime +=
+                    Math.max(
+                        0,
+                        dt - remainingAllowedTime
+                    );
+            }
+        }
+
+
+        // RINSING:
+        // Water used after rinsing has begun.
+
+        else if (rinseStarted) {
+
+            let previousTime =
+                observedRinseWaterTime;
+
+            observedRinseWaterTime += dt;
+
+            if (assessmentPrevH) {
+                observedRinseTime += dt;
+            }
+
+            if (
+                observedRinseWaterTime >
+                MAX_RINSE_TIME
+            ) {
+                excessiveRinsing = true;
+            }
+
+            if (!assessmentPrevH) {
+
+                observedWastedWaterTime += dt;
+
+            } else {
+
+                let remainingAllowedTime =
+                    Math.max(
+                        0,
+                        MAX_RINSE_TIME - previousTime
+                    );
+
+                observedWastedWaterTime +=
+                    Math.max(
+                        0,
+                        dt - remainingAllowedTime
+                    );
+            }
+        }
+
+
+        // Water running after soap but
+        // before rinsing begins.
+
+        else {
+
+            observedWastedWaterTime += dt;
+        }
+    }
+
+
+    // SCRUBBING:
+    // Estimate available scrubbing time
+    // after soap and before the first rinse.
+    //
+    // Only count time with the faucet off.
+    // Actual hand movement cannot be measured.
+
     if (
-        soapPressed &&
-        !soapApplied &&
-        !(
-            oldState === "READY_SOAP" &&
-            state === "LATHERING"
-        )
+        observedSoapApplied &&
+        !rinseStarted &&
+        !assessmentPrevW
     ) {
-        incorrectSoapCount++;
+
+        observedScrubTime += dt;
     }
-
-    // Track state transitions.
-    if (state !== previousAssessmentState) {
-
-        if (state === "SHORT_WET") {
-            wetRetries++;
-        }
-
-        if (
-            previousAssessmentState === "RINSING" &&
-            state === "LATHER_DONE"
-        ) {
-            rinseRetries++;
-        }
-
-        if (
-            previousAssessmentState === "LONG_RINSE" &&
-            state === "LATHER_DONE"
-        ) {
-            rinseRetries++;
-        }
-
-        if (state === "SHORT_LATHER") {
-            scrubInterruptions++;
-        }
-
-        if (state === "LONG_WET") {
-            longWetOccurred = true;
-        }
-
-        if (state === "LONG_RINSE") {
-            longRinseOccurred = true;
-        }
-    }
-
-    previousAssessmentState = state;
-    previousAssessmentSoap = P;
 }
 
 
 // ================================
-// DISPLAY HELPERS
+// HELPER FUNCTIONS
 // ================================
-
-function element(id) {
-    return document.getElementById(id);
-}
-
-function setText(id, text) {
-    element(id).textContent = text;
-}
 
 function clamp01(value) {
+
     return Math.max(
         0,
         Math.min(1, value)
     );
 }
 
+
 function formatSeconds(ms) {
+
     return (ms / 1000).toFixed(1);
 }
 
-function setProgress(value) {
-    element("progress-fill").style.width =
-        (clamp01(value) * 100) + "%";
-}
 
-function showTimer(elapsed, target) {
-    setText(
-        "timer",
-        formatSeconds(elapsed) +
-        " / " +
-        target / 1000
-    );
+function setText(id, value) {
 
-    setText("timer-unit", "seconds");
-
-    setProgress(elapsed / target);
-}
-
-function hideTimer(message) {
-    setText("timer", message);
-    setText("timer-unit", "");
-    setProgress(0);
+    document.getElementById(id)
+        .textContent = value;
 }
 
 
 // ================================
-// STEP INDICATORS
+// CALCULATE HANDWASHING SCORE
 // ================================
 
-function updateSteps() {
-    const steps = [
-        "wet",
-        "soap",
-        "scrub",
-        "rinse",
-        "dry"
-    ];
+function calculateAssessmentScore() {
 
-    const completed = [
-        bestWetTime >= MIN_WET_TIME,
-        soapApplied,
-        latherElapsed >= LATHER_TIME,
-        bestRinseTime >= MIN_RINSE_TIME,
-        false
-    ];
-
-    let currentStep = 0;
-
-    if (completed[0]) currentStep = 1;
-    if (completed[1]) currentStep = 2;
-    if (completed[2]) currentStep = 3;
-    if (state === "DONE") currentStep = 4;
-
-    for (let i = 0; i < steps.length; i++) {
-        let step = element("step-" + steps[i]);
-
-        step.classList.remove(
-            "complete",
-            "current"
-        );
-
-        if (completed[i]) {
-            step.classList.add("complete");
-        } else if (i === currentStep) {
-            step.classList.add("current");
-        }
-    }
-}
-
-
-// ================================
-// LIVE INSTRUCTIONS
-// ================================
-
-function updateLiveDisplay() {
-    let title = "";
-    let detail = "";
-    let warning = "";
-
-    element("timer").style.fontSize = "72px";
-
-    switch (state) {
-
-        case "IDLE":
-
-            title = "Wet your hands";
-
-            detail =
-                "Turn on the faucet and wet " +
-                "all surfaces of your hands.";
-
-            showTimer(0, MIN_WET_TIME);
-
-            break;
-
-
-        case "NO_WATER":
-
-            title = "Wet your hands first";
-
-            detail =
-                "Use water before applying soap.";
-
-            showTimer(0, MIN_WET_TIME);
-
-            break;
-
-
-        case "WETTING":
-
-            if (wetTime >= MIN_WET_TIME) {
-
-                title = "Turn off the water";
-
-                detail =
-                    "Your hands have reached " +
-                    "the wetting target. Apply soap next.";
-
-            } else {
-
-                title = "Wet your hands";
-
-                detail =
-                    "Keep your hands under the water.";
-            }
-
-            showTimer(
-                wetTime,
-                MIN_WET_TIME
-            );
-
-            break;
-
-
-        case "SHORT_WET":
-
-            title = "Wet your hands again";
-
-            detail =
-                "Make sure your hands are " +
-                "adequately wet before applying soap.";
-
-            showTimer(
-                wetTime,
-                MIN_WET_TIME
-            );
-
-            break;
-
-
-        case "LONG_WET":
-
-            title = "Turn off the faucet";
-
-            detail =
-                "Avoid leaving water running " +
-                "longer than necessary.";
-
-            showTimer(
-                wetTime,
-                MIN_WET_TIME
-            );
-
-            warning =
-                "Excessive wetting time.";
-
-            break;
-
-
-        case "READY_SOAP":
-
-            title = "Apply soap";
-
-            detail =
-                "Use enough soap to cover " +
-                "all surfaces of your hands.";
-
-            hideTimer("SOAP");
-
-            break;
-
-
-        case "NO_SOAP":
-
-            title = "Turn off the faucet";
-
-            detail =
-                "Apply soap before beginning " +
-                "the scrubbing stage.";
-
-            hideTimer("SOAP");
-
-            warning =
-                "Water is running unnecessarily.";
-
-            break;
-
-
-        case "LATHERING":
-
-            title = "Scrub your hands";
-
-            detail =
-                "Clean your palms, backs of hands, " +
-                "between your fingers and under your nails.";
-
-            showTimer(
-                latherElapsed,
-                LATHER_TIME
-            );
-
-            break;
-
-
-        case "SHORT_LATHER":
-
-            title = "Scrubbing paused";
-
-            detail =
-                "Turn off the water and continue " +
-                "scrubbing for the full 20 seconds.";
-
-            showTimer(
-                latherElapsed,
-                LATHER_TIME
-            );
-
-            warning =
-                "Keep the faucet off while scrubbing.";
-
-            break;
-
-
-        case "LATHER_DONE":
-
-            title = "Rinse your hands";
-
-            detail =
-                "Turn on the faucet and " +
-                "rinse away all of the soap.";
-
-            showTimer(
-                0,
-                MIN_RINSE_TIME
-            );
-
-            break;
-
-
-        case "RINSING":
-
-            if (rinseTime >= MIN_RINSE_TIME) {
-
-                title = "Finish rinsing";
-
-                detail =
-                    "Once all soap is removed, " +
-                    "turn off the faucet.";
-
-            } else {
-
-                title = "Rinse your hands";
-
-                detail =
-                    "Rinse thoroughly under running water.";
-            }
-
-            showTimer(
-                rinseTime,
-                MIN_RINSE_TIME
-            );
-
-            break;
-
-
-        case "LONG_RINSE":
-
-            title = "Finish rinsing";
-
-            detail =
-                "Turn off the faucet when " +
-                "your hands are free of soap.";
-
-            showTimer(
-                rinseTime,
-                MIN_RINSE_TIME
-            );
-
-            warning =
-                "Avoid unnecessary water use.";
-
-            break;
-
-
-        case "DONE":
-
-            title = "Dry your hands";
-
-            detail =
-                "Use a clean towel or hand dryer. " +
-                "Then press FINISH & SCORE.";
-
-            hideTimer("DRY");
-            setProgress(1);
-
-            break;
-    }
-
-    if (noHandsWarning) {
-        warning =
-            "Water is running without hands underneath.";
-    }
-
-    if (showSoapWarning()) {
-        warning =
-            "Soap should be applied after wetting.";
-    }
-
-    setText("instruction-title", title);
-    setText("instruction-detail", detail);
-    setText("warning", warning);
-
-    setText(
-        "water-stat",
-        "Water used: " +
-        waterUsed().toFixed(2) +
-        " L"
-    );
-
-    updateSteps();
-}
-
-
-// ================================
-// SCORING
-// ================================
-
-function calculateScore() {
+    // Wetting: maximum 15 points.
 
     let wetScore =
         SCORE_WET *
         clamp01(
-            bestWetTime / MIN_WET_TIME
+            observedWetTime / MIN_WET_TIME
         );
 
-    let soapScore =
-        soapApplied
-        ? SCORE_SOAP
-        : 0;
+
+    // Soap: maximum 20 points.
+    //
+    // 10 points for using soap.
+    // 5 points for adequate wetting first.
+    // 5 points for turning the faucet off.
+
+    let soapScore = 0;
+
+    if (observedSoapApplied) {
+
+        soapScore = 10;
+
+        if (!soapBeforeWetting) {
+            soapScore += 5;
+        }
+
+        if (!soapWithWaterOn) {
+            soapScore += 5;
+        }
+    }
+
+
+    // Scrubbing: maximum 30 points.
 
     let scrubScore =
-        soapApplied
-        ? SCORE_SCRUB *
-          clamp01(
-              latherElapsed / LATHER_TIME
-          )
-        : 0;
+        SCORE_SCRUB *
+        clamp01(
+            observedScrubTime / LATHER_TIME
+        );
+
+
+    // Rinsing: maximum 25 points.
 
     let rinseScore =
         SCORE_RINSE *
         clamp01(
-            bestRinseTime / MIN_RINSE_TIME
+            observedRinseTime / MIN_RINSE_TIME
         );
 
-    let conservationScore =
-        totalWaterTime > 0
-        ? SCORE_CONSERVATION *
-          clamp01(
-              1 - wastedWaterTime / WASTE_LIMIT
-          )
-        : 0;
+
+    // Water conservation: maximum 10 points.
+    //
+    // Lose one point per second of
+    // unnecessary water usage.
+
+    let conservationScore = 0;
+
+    if (observedTotalWaterTime > 0) {
+
+        conservationScore =
+            SCORE_CONSERVATION *
+            clamp01(
+                1 -
+                observedWastedWaterTime /
+                WASTE_LIMIT
+            );
+    }
+
+
+    // Construct the score breakdown.
 
     const categories = [
+
         {
             name: "Wetting",
             score: Math.round(wetScore),
             max: SCORE_WET
         },
+
         {
             name: "Soap",
             score: Math.round(soapScore),
             max: SCORE_SOAP
         },
+
         {
             name: "Scrubbing",
             score: Math.round(scrubScore),
             max: SCORE_SCRUB
         },
+
         {
             name: "Rinsing",
             score: Math.round(rinseScore),
             max: SCORE_RINSE
         },
+
         {
             name: "Water conservation",
             score: Math.round(conservationScore),
             max: SCORE_CONSERVATION
         }
+
     ];
+
 
     let total = 0;
 
     for (let i = 0; i < categories.length; i++) {
+
         total += categories[i].score;
     }
+
 
     return {
         total: total,
@@ -617,157 +565,211 @@ function calculateScore() {
 // PERSONALIZED FEEDBACK
 // ================================
 
-function generateFeedback() {
+function generateAssessmentFeedback() {
+
     let feedback = [];
 
-    if (bestWetTime < MIN_WET_TIME) {
+
+    // WETTING
+
+    if (observedWetTime < MIN_WET_TIME) {
 
         feedback.push(
             "Wet all surfaces of your hands " +
-            "before applying soap."
-        );
-
-    } else if (wetRetries > 0) {
-
-        feedback.push(
-            "Wet your hands adequately " +
-            "before turning off the faucet."
+            "before applying soap. Detected wetting: " +
+            formatSeconds(observedWetTime) +
+            " seconds."
         );
     }
 
-    if (!soapApplied) {
+
+    // SOAP
+
+    if (!observedSoapApplied) {
 
         feedback.push(
-            "Apply soap after wetting " +
-            "your hands."
+            "Remember to apply soap. " +
+            "Water alone is not sufficient for " +
+            "effective handwashing."
         );
 
-    } else if (incorrectSoapCount > 0) {
+    } else {
+
+        if (soapBeforeWetting) {
+
+            feedback.push(
+                "Wet your hands before applying soap."
+            );
+        }
+
+        if (soapWithWaterOn) {
+
+            feedback.push(
+                "Turn off the faucet before " +
+                "applying soap and scrubbing."
+            );
+        }
+    }
+
+
+    // SCRUBBING
+
+    if (observedScrubTime < LATHER_TIME) {
 
         feedback.push(
-            "Apply soap only after " +
-            "wetting your hands."
+            "Scrub for at least 20 seconds. " +
+            "Your estimated scrubbing interval was " +
+            formatSeconds(observedScrubTime) +
+            " seconds."
         );
     }
 
-    if (soapApplied && latherElapsed < LATHER_TIME) {
-
-        let remaining = Math.ceil(
-            (LATHER_TIME - latherElapsed) / 1000
-        );
+    if (earlyRinse) {
 
         feedback.push(
-            "Scrub for " +
-            remaining +
-            " more seconds to reach 20 seconds."
-        );
-
-    } else if (!soapApplied) {
-
-        feedback.push(
-            "After applying soap, scrub " +
-            "for at least 20 seconds."
+            "Avoid beginning your rinse before " +
+            "completing the 20-second scrub."
         );
     }
 
-    if (scrubInterruptions > 0) {
+
+    // RINSING
+
+    if (!rinseStarted) {
 
         feedback.push(
-            "Keep the faucet off throughout scrubbing."
+            "Remember to rinse your hands " +
+            "after scrubbing with soap."
+        );
+
+    } else if (
+        observedRinseTime < MIN_RINSE_TIME
+    ) {
+
+        feedback.push(
+            "Rinse thoroughly to remove all soap. " +
+            "Detected rinsing: " +
+            formatSeconds(observedRinseTime) +
+            " seconds."
         );
     }
 
-    if (bestRinseTime < MIN_RINSE_TIME) {
+
+    // EXCESSIVE WATER USAGE
+
+    if (excessiveWetting) {
 
         feedback.push(
-            "Rinse thoroughly after scrubbing " +
-            "to remove all soap."
-        );
-
-    } else if (rinseRetries > 0) {
-
-        feedback.push(
-            "Avoid stopping your rinse too early."
+            "Avoid leaving the faucet running " +
+            "longer than necessary during wetting."
         );
     }
 
-    if (longWetOccurred) {
+    if (excessiveRinsing) {
 
         feedback.push(
-            "Avoid unnecessary water use " +
-            "during wetting."
+            "Turn off the faucet once all soap " +
+            "has been rinsed away."
         );
     }
 
-    if (longRinseOccurred) {
+    if (observedNoHandsTime >= 2000) {
 
         feedback.push(
-            "Turn off the water once " +
-            "rinsing is complete."
+            "The faucet ran for " +
+            formatSeconds(observedNoHandsTime) +
+            " seconds without detected hands underneath."
         );
     }
 
-    if (wastedWaterTime >= 1000) {
+    if (observedWastedWaterTime >= 1000) {
+
+        let wastedLiters =
+            observedWastedWaterTime /
+            1000 *
+            FLOW_RATE_LPS;
 
         feedback.push(
-            "Reduce wasted water by turning " +
-            "off the faucet when it is not needed."
+            "Reduce unnecessary water use. " +
+            "Estimated simulated waste: " +
+            wastedLiters.toFixed(2) +
+            " liters."
         );
     }
 
-    if (W) {
+    if (waterLeftRunning) {
 
         feedback.push(
             "Remember to turn off the faucet " +
-            "when finished."
+            "when you finish washing your hands."
         );
     }
+
+
+    // POSITIVE FEEDBACK
 
     if (feedback.length === 0) {
 
         feedback.push(
-            "Great job! You met all measured targets."
+            "Great job! You achieved all measured " +
+            "handwashing targets."
         );
     }
 
-    // Always remind the user about steps
-    // that the prototype cannot verify.
+
+    // UNMEASURED CDC GUIDELINES
+
     feedback.push(
-        "Dry your hands with a clean towel " +
-        "or hand dryer."
+        "Remember to scrub your palms, backs of hands, " +
+        "between your fingers, and under your nails."
     );
+
+    feedback.push(
+        "Finish by drying your hands with " +
+        "a clean towel or hand dryer."
+    );
+
 
     return feedback;
 }
 
 
 // ================================
-// FINISH AND DISPLAY RESULTS
+// FINISH ASSESSMENT
 // ================================
 
 function finishAssessment() {
 
-    if (assessmentFinished) {
+    if (assessmentStage !== "IN_PROGRESS") {
         return;
     }
 
-    // Capture final sensor and timing data.
+    // Capture the final interval.
+
     updateSensors();
+    recordPerformance();
 
-    let oldState = state;
-    let soapPressed =
-        P && !previousAssessmentSoap;
+    waterLeftRunning = W;
 
-    updateMachine();
+    let result = calculateAssessmentScore();
 
-    trackAssessment(
-        oldState,
-        soapPressed
-    );
+    displayScore(result);
+    displayFeedback();
+    displayWaterStatistics();
 
-    assessmentFinished = true;
+    showScreen("RESULTS");
 
-    let result = calculateScore();
+    document
+        .getElementById("feedback-list")
+        .scrollTop = 0;
+}
+
+
+// ================================
+// DISPLAY SCORE
+// ================================
+
+function displayScore(result) {
 
     let score = result.total;
 
@@ -797,15 +799,23 @@ function finishAssessment() {
         color = "#ff8c8c";
     }
 
+
     setText("score-rating", rating);
 
-    element("score-number").style.color = color;
-    element("score-rating").style.color = color;
+    document
+        .getElementById("score-number")
+        .style.color = color;
 
-    // Draw each scoring category.
-    let breakdown = element("score-breakdown");
+    document
+        .getElementById("score-rating")
+        .style.color = color;
+
+
+    const breakdown =
+        document.getElementById("score-breakdown");
 
     breakdown.replaceChildren();
+
 
     for (
         let i = 0;
@@ -815,39 +825,60 @@ function finishAssessment() {
 
         let category = result.categories[i];
 
-        let row = document.createElement("div");
+        const row =
+            document.createElement("div");
+
         row.className = "score-row";
 
-        let label = document.createElement("div");
+
+        const label =
+            document.createElement("div");
+
         label.className = "score-row-label";
 
-        let name = document.createElement("span");
+
+        const name =
+            document.createElement("span");
+
         name.textContent = category.name;
 
-        let points = document.createElement("span");
+
+        const points =
+            document.createElement("span");
 
         points.textContent =
             category.score +
             " / " +
             category.max;
 
+
         label.appendChild(name);
         label.appendChild(points);
 
-        let track = document.createElement("div");
+
+        const track =
+            document.createElement("div");
+
         track.className = "score-track";
 
-        let fill = document.createElement("div");
+
+        const fill =
+            document.createElement("div");
+
         fill.className = "score-fill";
 
         fill.style.width =
-            (category.score / category.max * 100) +
-            "%";
+            (
+                category.score /
+                category.max *
+                100
+            ) + "%";
 
         fill.style.background =
             category.score === category.max
             ? "#62cf94"
             : "#e6c365";
+
 
         track.appendChild(fill);
 
@@ -856,17 +887,27 @@ function finishAssessment() {
 
         breakdown.appendChild(row);
     }
+}
 
-    // Generate improvement suggestions.
-    let feedback = generateFeedback();
 
-    let list = element("feedback-list");
+// ================================
+// DISPLAY FEEDBACK
+// ================================
+
+function displayFeedback() {
+
+    let feedback =
+        generateAssessmentFeedback();
+
+    const list =
+        document.getElementById("feedback-list");
 
     list.replaceChildren();
 
     for (let i = 0; i < feedback.length; i++) {
 
-        let item = document.createElement("p");
+        const item =
+            document.createElement("p");
 
         item.className = "feedback-item";
 
@@ -875,60 +916,55 @@ function finishAssessment() {
 
         list.appendChild(item);
     }
-
-    setText(
-        "result-water-used",
-        "Simulated water used: " +
-        waterUsed().toFixed(2) +
-        " L"
-    );
-
-    setText(
-        "result-water-wasted",
-        "Simulated water wasted: " +
-        waterWasted().toFixed(2) +
-        " L"
-    );
-
-    element("live-screen").hidden = true;
-    element("results-screen").hidden = false;
-
-    element("feedback-list").scrollTop = 0;
 }
 
 
 // ================================
-// RESET
+// DISPLAY WATER STATISTICS
+// ================================
+
+function displayWaterStatistics() {
+
+    let used =
+        observedTotalWaterTime /
+        1000 *
+        FLOW_RATE_LPS;
+
+    let wasted =
+        observedWastedWaterTime /
+        1000 *
+        FLOW_RATE_LPS;
+
+    setText(
+        "water-used",
+        "Simulated water used: " +
+        used.toFixed(2) +
+        " L"
+    );
+
+    setText(
+        "water-wasted",
+        "Simulated water wasted: " +
+        wasted.toFixed(2) +
+        " L"
+    );
+}
+
+
+// ================================
+// RESET ASSESSMENT
 // ================================
 
 function resetAssessment() {
 
-    updateSensors();
-    resetMachine();
+    clearPerformance();
 
-    assessmentFinished = false;
+    resetHandDetection();
 
-    bestWetTime = 0;
-    bestRinseTime = 0;
+    // Discard the attempt and return
+    // to the START screen.
 
-    soapApplied = false;
-    incorrectSoapCount = 0;
-
-    wetRetries = 0;
-    rinseRetries = 0;
-
-    scrubInterruptions = 0;
-
-    longWetOccurred = false;
-    longRinseOccurred = false;
-
-    previousAssessmentState = state;
-    previousAssessmentSoap = P;
-
-    element("results-screen").hidden = true;
-    element("live-screen").hidden = false;
-
-    updateLiveDisplay();
+    showScreen("START");
 }
 
 
@@ -940,11 +976,11 @@ document.addEventListener(
     "keydown",
     function(event) {
 
-        if (event.repeat) {
-            return;
-        }
+        if (
+            event.code === RESET_KEY &&
+            !event.repeat
+        ) {
 
-        if (event.code === RESET_KEY) {
             resetAssessment();
         }
     }

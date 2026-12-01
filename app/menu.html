@@ -70,8 +70,11 @@
             border-color: white;
         }
 
-        .emoji {
-            font-size: 48px;
+        .icon {
+            width: 76px;
+            height: 80px;
+            flex-shrink: 0;
+            pointer-events: none;
         }
 
         .name {
@@ -107,86 +110,316 @@
 <body>
 
     <h1>Handwashing</h1>
+
     <p>Select an interface</p>
 
     <div class="options">
 
+
+        <!-- ROCKET -->
+
         <button class="option"
             onclick="location.href='animations/index.html?scene=rocket'">
 
-            <span class="emoji">🚀</span>
+            <svg class="icon" viewBox="0 0 80 90">
+
+                <!-- Fins -->
+
+                <path
+                    d="M24 47 L9 72 L27 67 L34 51"
+                    fill="#ed6b65"/>
+
+                <path
+                    d="M56 47 L71 72 L53 67 L46 51"
+                    fill="#ed6b65"/>
+
+                <!-- Rocket body -->
+
+                <path
+                    d="M40 5 Q14 30 25 62
+                       L55 62 Q66 30 40 5Z"
+                    fill="#eaeef5"/>
+
+                <!-- Nose cone -->
+
+                <path
+                    d="M40 5 Q24 18 22 29
+                       H58 Q56 18 40 5Z"
+                    fill="#ed6b65"/>
+
+                <!-- Window -->
+
+                <circle
+                    cx="40" cy="40" r="11"
+                    fill="#72b7ee"
+                    stroke="#638da8"
+                    stroke-width="3"/>
+
+                <!-- Exhaust -->
+
+                <rect
+                    x="29" y="61"
+                    width="22" height="8"
+                    rx="2"
+                    fill="#777777"/>
+
+                <path
+                    d="M29 69 L40 88 L51 69Z"
+                    fill="#f7b34b"/>
+
+                <path
+                    d="M35 69 L40 80 L45 69Z"
+                    fill="#ffe79b"/>
+
+            </svg>
 
             <span>
-                <span class="name">Rocket</span>
+
+                <span class="name">
+                    Rocket
+                </span>
+
                 <span class="description">
                     Space adventure
                 </span>
+
             </span>
 
         </button>
+
+
+        <!-- PLANT -->
 
         <button class="option"
             onclick="location.href='animations/index.html?scene=pot'">
 
-            <span class="emoji">🪴</span>
+            <svg class="icon" viewBox="0 0 80 90">
+
+                <!-- Stem -->
+
+                <path
+                    d="M40 55 Q36 27 42 12"
+                    stroke="#6bc780"
+                    stroke-width="5"
+                    fill="none"
+                    stroke-linecap="round"/>
+
+                <!-- Leaves -->
+
+                <path
+                    d="M40 40 Q9 41 12 15
+                       Q40 14 40 40Z"
+                    fill="#6bc780"/>
+
+                <path
+                    d="M40 31 Q40 3 70 8
+                       Q72 31 40 31Z"
+                    fill="#9bd58b"/>
+
+                <!-- Pot -->
+
+                <path
+                    d="M13 50 H67 L57 84 H23Z"
+                    fill="#d98b65"/>
+
+                <rect
+                    x="9" y="44"
+                    width="62" height="13"
+                    rx="4"
+                    fill="#edaa80"/>
+
+                <!-- Face -->
+
+                <circle
+                    cx="32" cy="67" r="3"
+                    fill="#553c30"/>
+
+                <circle
+                    cx="48" cy="67" r="3"
+                    fill="#553c30"/>
+
+                <path
+                    d="M34 75 Q40 81 46 75"
+                    stroke="#553c30"
+                    stroke-width="2"
+                    fill="none"
+                    stroke-linecap="round"/>
+
+            </svg>
 
             <span>
-                <span class="name">Plant</span>
+
+                <span class="name">
+                    Plant
+                </span>
+
                 <span class="description">
                     Grow a flower
                 </span>
+
             </span>
 
         </button>
+
+
+        <!-- ASSESSMENT -->
 
         <button class="option"
             onclick="location.href='assessment/index.html'">
 
-            <span class="emoji">📋</span>
+            <svg class="icon" viewBox="0 0 80 90">
+
+                <!-- Clipboard -->
+
+                <rect
+                    x="12" y="12"
+                    width="56" height="75"
+                    rx="6"
+                    fill="#a7b8c8"/>
+
+                <rect
+                    x="17" y="18"
+                    width="46" height="63"
+                    rx="3"
+                    fill="#e9edf4"/>
+
+                <rect
+                    x="26" y="4"
+                    width="28" height="17"
+                    rx="5"
+                    fill="#7b97b2"/>
+
+                <!-- Check marks -->
+
+                <path
+                    d="M23 32 l5 5 l9 -11
+                       M23 49 l5 5 l9 -11
+                       M23 66 l5 5 l9 -11"
+                    stroke="#40a977"
+                    stroke-width="4"
+                    fill="none"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"/>
+
+                <!-- Text lines -->
+
+                <path
+                    d="M43 33 H56
+                       M43 50 H56
+                       M43 67 H56"
+                    stroke="#8292a3"
+                    stroke-width="3"
+                    stroke-linecap="round"/>
+
+            </svg>
 
             <span>
-                <span class="name">Assessment</span>
+
+                <span class="name">
+                    Assessment
+                </span>
+
                 <span class="description">
                     Score your handwashing
                 </span>
+
             </span>
 
         </button>
 
+
+        <!-- DEBUGGER -->
+
         <button class="option"
             onclick="location.href='debugger/index.html'">
 
-            <span class="emoji">⚙️</span>
+            <svg class="icon" viewBox="0 0 80 90">
+
+                <!-- Monitor -->
+
+                <rect
+                    x="4" y="12"
+                    width="72" height="54"
+                    rx="6"
+                    fill="#657383"
+                    stroke="#a0afbf"
+                    stroke-width="2"/>
+
+                <rect
+                    x="10" y="18"
+                    width="60" height="42"
+                    rx="3"
+                    fill="#171b22"/>
+
+                <!-- Terminal prompt -->
+
+                <path
+                    d="M19 29 L29 39 L19 49
+                       M37 49 H57"
+                    stroke="#77d8a0"
+                    stroke-width="4"
+                    fill="none"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"/>
+
+                <!-- Monitor stand -->
+
+                <path
+                    d="M40 66 V79 M23 79 H57"
+                    stroke="#a0afbf"
+                    stroke-width="6"
+                    stroke-linecap="round"/>
+
+            </svg>
 
             <span>
-                <span class="name">Debugger</span>
+
+                <span class="name">
+                    Debugger
+                </span>
+
                 <span class="description">
                     Test physical sensors
                 </span>
+
             </span>
 
         </button>
 
     </div>
 
+
+    <!-- EXIT APPLICATION -->
+
     <button class="exit" onclick="exitProgram()">
         EXIT
     </button>
 
+
     <script>
+
         async function exitProgram() {
+
             try {
-                const response = await fetch("/exit", {
-                    method: "POST"
-                });
+
+                const response = await fetch(
+                    "/exit",
+                    {
+                        method: "POST"
+                    }
+                );
 
                 if (!response.ok) {
+
                     throw new Error("Exit failed");
                 }
+
             } catch (error) {
+
                 alert("Exit service unavailable.");
             }
         }
+
     </script>
 
 </body>

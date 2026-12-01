@@ -175,7 +175,11 @@ function draw() {
     scale(k);
 
     // Select the animation.
-    const sc = allScenes[current] || rocketScene;
+    const allScenes = {
+        rocket: rocketScene,
+        pot: potScene,
+        firetruck: firetruckScene
+    };
 
     push();
 

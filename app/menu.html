@@ -3,12 +3,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
     <title>Handwashing</title>
 
     <style>
+
         * {
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
@@ -19,11 +21,14 @@
             background: #171717;
             color: white;
             font-family: Arial, sans-serif;
+
             height: 100dvh;
+
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
+
             user-select: none;
             overflow: hidden;
         }
@@ -39,10 +44,15 @@
             margin: 0 0 18px;
         }
 
+
+        /* MAIN OPTIONS */
+
         .options {
             display: grid;
             grid-template-columns: 1fr 1fr;
+
             gap: 15px;
+
             width: 92%;
             max-width: 900px;
         }
@@ -54,14 +64,19 @@
 
         .option {
             height: 135px;
+
             background: #303030;
             border: 1px solid #555555;
             border-radius: 12px;
+
             color: white;
+
             display: flex;
             align-items: center;
+
             padding: 20px;
             gap: 20px;
+
             text-align: left;
         }
 
@@ -73,6 +88,7 @@
         .icon {
             width: 76px;
             height: 80px;
+
             flex-shrink: 0;
             pointer-events: none;
         }
@@ -90,28 +106,89 @@
             margin-top: 8px;
         }
 
+
+        /* EXIT BUTTON */
+
         .exit {
             margin-top: 18px;
+
             width: 150px;
             height: 42px;
+
             background: #633333;
             color: white;
+
             border: 1px solid #aa7777;
             border-radius: 8px;
+
             font-size: 17px;
         }
 
         .exit:active {
             background: #aa5555;
         }
+
+
+        /* DEBUGGER BUTTON */
+
+        .debugger-button {
+
+            position: fixed;
+
+            right: 15px;
+            bottom: 10px;
+
+            width: 150px;
+            height: 55px;
+
+            padding: 8px;
+
+            background: transparent;
+            border: none;
+        }
+
+        .debugger-visual {
+
+            width: 100%;
+            height: 100%;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+
+            background: #303030;
+
+            color: #bbbbbb;
+            border: 1px solid #666666;
+            border-radius: 6px;
+
+            font-size: 14px;
+
+            pointer-events: none;
+        }
+
+        .debugger-button:active .debugger-visual {
+            background: #666666;
+            color: white;
+            border-color: white;
+        }
+
+        .debugger-icon {
+            width: 19px;
+            height: 19px;
+        }
+
     </style>
 </head>
+
 
 <body>
 
     <h1>Handwashing</h1>
 
     <p>Select an interface</p>
+
 
     <div class="options">
 
@@ -163,6 +240,8 @@
                     rx="2"
                     fill="#777777"/>
 
+                <!-- Flame -->
+
                 <path
                     d="M29 69 L40 88 L51 69Z"
                     fill="#f7b34b"/>
@@ -174,18 +253,15 @@
             </svg>
 
             <span>
-
-                <span class="name">
-                    Rocket
-                </span>
+                <span class="name">Rocket</span>
 
                 <span class="description">
                     Space adventure
                 </span>
-
             </span>
 
         </button>
+
 
 
         <!-- PLANT -->
@@ -248,18 +324,156 @@
             </svg>
 
             <span>
-
-                <span class="name">
-                    Plant
-                </span>
+                <span class="name">Plant</span>
 
                 <span class="description">
                     Grow a flower
                 </span>
-
             </span>
 
         </button>
+
+
+
+        <!-- FIRETRUCK -->
+
+        <button class="option"
+            onclick="location.href='animations/index.html?scene=firetruck'">
+
+            <svg class="icon" viewBox="0 0 80 90">
+
+                <!-- Soap bubbles -->
+
+                <circle
+                    cx="8" cy="20" r="5"
+                    fill="#90cfff"
+                    fill-opacity="0.5"
+                    stroke="white"
+                    stroke-width="1"/>
+
+                <circle
+                    cx="21" cy="10" r="7"
+                    fill="#90cfff"
+                    fill-opacity="0.5"
+                    stroke="white"
+                    stroke-width="1"/>
+
+                <circle
+                    cx="7" cy="7" r="3"
+                    fill="#90cfff"
+                    fill-opacity="0.5"
+                    stroke="white"
+                    stroke-width="1"/>
+
+                <!-- Rear body -->
+
+                <rect
+                    x="4" y="35"
+                    width="49" height="30"
+                    rx="4"
+                    fill="#ce3535"/>
+
+                <!-- Ladder -->
+
+                <rect
+                    x="10" y="25"
+                    width="40" height="7"
+                    rx="2"
+                    fill="#d9d9d9"/>
+
+                <!-- Ladder rungs -->
+
+                <path
+                    d="M17 25 V32
+                       M25 25 V32
+                       M33 25 V32
+                       M41 25 V32"
+                    stroke="#777777"
+                    stroke-width="2"/>
+
+                <!-- Water tank -->
+
+                <rect
+                    x="13" y="42"
+                    width="28" height="15"
+                    rx="3"
+                    fill="#b8dff2"/>
+
+                <rect
+                    x="15" y="47"
+                    width="24" height="8"
+                    rx="2"
+                    fill="#55aaff"/>
+
+                <!-- Cab -->
+
+                <rect
+                    x="49" y="28"
+                    width="27" height="37"
+                    rx="5"
+                    fill="#e64444"/>
+
+                <!-- Window -->
+
+                <rect
+                    x="55" y="34"
+                    width="16" height="16"
+                    rx="3"
+                    fill="#9dd6f5"/>
+
+                <!-- Emergency light -->
+
+                <rect
+                    x="57" y="21"
+                    width="12" height="6"
+                    rx="3"
+                    fill="#70aaff"/>
+
+                <!-- White side stripe -->
+
+                <rect
+                    x="5" y="59"
+                    width="70" height="4"
+                    fill="#eeeeee"/>
+
+                <!-- Headlight -->
+
+                <rect
+                    x="70" y="53"
+                    width="6" height="5"
+                    rx="2"
+                    fill="#ffe59b"/>
+
+                <!-- Wheels -->
+
+                <circle
+                    cx="19" cy="67" r="10"
+                    fill="#171717"/>
+
+                <circle
+                    cx="61" cy="67" r="10"
+                    fill="#171717"/>
+
+                <circle
+                    cx="19" cy="67" r="4"
+                    fill="#999999"/>
+
+                <circle
+                    cx="61" cy="67" r="4"
+                    fill="#999999"/>
+
+            </svg>
+
+            <span>
+                <span class="name">Firetruck</span>
+
+                <span class="description">
+                    Put out the fire
+                </span>
+            </span>
+
+        </button>
+
 
 
         <!-- ASSESSMENT -->
@@ -314,87 +528,66 @@
             </svg>
 
             <span>
-
-                <span class="name">
-                    Assessment
-                </span>
+                <span class="name">Assessment</span>
 
                 <span class="description">
-                    Score your handwashing
+                    Test your handwashing
                 </span>
-
             </span>
 
         </button>
 
-
-        <!-- DEBUGGER -->
-
-        <button class="option"
-            onclick="location.href='debugger/index.html'">
-
-            <svg class="icon" viewBox="0 0 80 90">
-
-                <!-- Monitor -->
-
-                <rect
-                    x="4" y="12"
-                    width="72" height="54"
-                    rx="6"
-                    fill="#657383"
-                    stroke="#a0afbf"
-                    stroke-width="2"/>
-
-                <rect
-                    x="10" y="18"
-                    width="60" height="42"
-                    rx="3"
-                    fill="#171b22"/>
-
-                <!-- Terminal prompt -->
-
-                <path
-                    d="M19 29 L29 39 L19 49
-                       M37 49 H57"
-                    stroke="#77d8a0"
-                    stroke-width="4"
-                    fill="none"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"/>
-
-                <!-- Monitor stand -->
-
-                <path
-                    d="M40 66 V79 M23 79 H57"
-                    stroke="#a0afbf"
-                    stroke-width="6"
-                    stroke-linecap="round"/>
-
-            </svg>
-
-            <span>
-
-                <span class="name">
-                    Debugger
-                </span>
-
-                <span class="description">
-                    Test physical sensors
-                </span>
-
-            </span>
-
-        </button>
 
     </div>
 
 
-    <!-- EXIT APPLICATION -->
+
+    <!-- EXIT BUTTON -->
 
     <button class="exit" onclick="exitProgram()">
         EXIT
     </button>
 
+
+
+    <!-- DEBUGGER BUTTON -->
+
+    <button class="debugger-button"
+        onclick="location.href='debugger/index.html'">
+
+        <span class="debugger-visual">
+
+            <svg class="debugger-icon"
+                 viewBox="0 0 24 24">
+
+                <rect
+                    x="2" y="3"
+                    width="20" height="18"
+                    rx="3"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"/>
+
+                <path
+                    d="M6 8 L10 12 L6 16
+                       M13 16 H18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"/>
+
+            </svg>
+
+            DEBUGGER
+
+        </span>
+
+    </button>
+
+
+
+    <!-- EXIT SERVICE -->
 
     <script>
 
@@ -410,13 +603,13 @@
                 );
 
                 if (!response.ok) {
-
                     throw new Error("Exit failed");
                 }
 
             } catch (error) {
 
                 alert("Exit service unavailable.");
+
             }
         }
 

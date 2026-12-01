@@ -1,467 +1,272 @@
-// ================================
-// SETUP
-// ================================
 
 function setup() {
-
-    createCanvas(
-        DISPLAY_WIDTH,
-        DISPLAY_HEIGHT
-    );
-
+    createCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
     textFont("monospace");
 
     stateStart = millis();
     lastUpdate = millis();
 }
 
-
-// ================================
-// MAIN LOOP
-// ================================
-
 function draw() {
-
     updateSensors();
-
     updateMachine();
-
     drawDebugger();
+    drawResetButton();
 }
 
+function drawSensor(label, active, x, y) {
+    noStroke();
 
-// ================================
-// SENSOR DISPLAY HELPER
-// ================================
-
-function drawSensor(label, value, x, y) {
-
-    textSize(16);
-
-    fill(30);
-
-    text(label, x, y);
-
-    if (value) {
-
-        fill(25, 155, 75);
-
+    if (active) {
+        fill(70, 220, 100);
+    } else {
+        fill(80);
     }
 
-    else {
+    circle(x, y - 5, 12);
 
-        fill(150);
-
-    }
-
-    circle(x + 235, y - 5, 12);
-
-    text(
-        value ? "ON" : "OFF",
-        x + 250,
-        y
-    );
+    fill(230);
+    textSize(14);
+    text(label + ": " + (active ? "ON" : "OFF"), x + 15, y);
 }
-
-
-// ================================
-// STATE INSTRUCTIONS
-// ================================
 
 function stateMessage() {
-
     switch (state) {
-
         case "IDLE":
-
             return "Turn on the faucet.";
 
         case "NO_WATER":
-
-            return "Wet your hands before using soap.";
+            return "Wet your hands before applying soap.";
 
         case "WETTING":
-
             if (wetTime < MIN_WET_TIME) {
-
-                return "Keep wetting your hands.";
-
+                return "Wet your hands.";
             }
-
-            return "Turn off water and apply soap.";
+            return "Good! Turn off the water and apply soap.";
 
         case "SHORT_WET":
-
-            return "Wet your hands for at least 2 seconds.";
+            return "You did not wet your hands long enough.";
 
         case "LONG_WET":
-
-            return "Turn off the water. Too much wetting.";
+            return "You are using too much water.";
 
         case "READY_SOAP":
-
             return "Apply soap.";
 
         case "NO_SOAP":
-
             return "Turn off the water and apply soap.";
 
         case "LATHERING":
-
             return "Scrub your hands.";
 
         case "SHORT_LATHER":
-
-            return "Turn off water to continue scrubbing.";
+            return "Turn off the water to continue scrubbing.";
 
         case "LATHER_DONE":
-
-            return "Turn on water and rinse.";
+            return "Scrubbing complete! Turn on the water.";
 
         case "RINSING":
-
             if (rinseTime < MIN_RINSE_TIME) {
-
-                return "Keep rinsing your hands.";
-
+                return "Rinse your hands.";
             }
-
-            return "Turn off the water when finished.";
+            return "Good! Turn off the water.";
 
         case "LONG_RINSE":
-
-            return "Turn off the water. Too much rinsing.";
+            return "You are rinsing for too long.";
 
         case "DONE":
-
-            return "Handwashing complete! Press R to reset.";
+            return "Handwashing complete!";
 
         default:
-
             return "";
     }
 }
 
-
-// ================================
-// DEBUGGER
-// ================================
-
 function drawDebugger() {
+    background(20);
 
-    background(240);
-
-    fill(25);
-
+    textAlign(LEFT, BASELINE);
+    noStroke();
+    fill(255);
     textSize(22);
+    text("Handwashing Debugger", 20, 30);
 
-    text(
-        "Handwashing Debugger",
-        20,
-        30
-    );
+    // SENSOR INDICATORS
 
+    fill(160);
+    textSize(16);
+    text("SENSORS", 20, 60);
 
-    // ============================
-    // SENSOR READINGS
-    // ============================
+    drawSensor("Hot water", hotWaterOn, 25, 85);
+    drawSensor("Cold water", coldWaterOn, 25, 110);
+    drawSensor("Water on (W)", W, 25, 135);
+    drawSensor("Soap pressed (P)", P, 25, 160);
+    drawSensor("Raw water contact", waterContact, 25, 185);
+    drawSensor("Hands detected (H)", H, 25, 210);
 
-    textSize(18);
+    // WATER SENSOR ACTIVITY
 
-    text("SENSORS", 20, 65);
+    fill(160);
+    textSize(16);
+    text("WATER SENSOR ACTIVITY", 20, 245);
 
-    drawSensor(
-        "Hot water",
-        hotWaterOn,
-        20,
-        92
-    );
-
-    drawSensor(
-        "Cold water",
-        coldWaterOn,
-        20,
-        117
-    );
-
-    drawSensor(
-        "Water running (W)",
-        W,
-        20,
-        142
-    );
-
-    drawSensor(
-        "Soap pressed (P)",
-        P,
-        20,
-        167
-    );
-
-    drawSensor(
-        "Raw water contact",
-        waterContact,
-        20,
-        192
-    );
-
-    drawSensor(
-        "Hands detected (H)",
-        H,
-        20,
-        217
-    );
-
-
-    // ============================
-    // WATER ACTIVITY
-    // ============================
-
-    fill(30);
-
+    fill(230);
     textSize(14);
 
-    text(
-        "Recent changes: " + waterEvents.length,
-        20,
-        244
-    );
+    text("Recent changes: " + waterEvents.length, 20, 270);
+    text("Total changes: " + totalWaterEvents, 20, 290);
 
-    text(
-        "Total changes: " + totalWaterEvents,
-        20,
-        264
-    );
+    let lastChange = timeSinceWaterActivity();
 
-    let inactivity = timeSinceWaterActivity();
+    if (Number.isFinite(lastChange)) {
+        text(
+            "Last change: " + (lastChange / 1000).toFixed(2) + " s ago",
+            20,
+            310
+        );
+    } else {
+        text("Last change: None", 20, 310);
+    }
 
-    let inactivityText =
-        Number.isFinite(inactivity)
-        ? inactivity.toFixed(0) + " ms"
-        : "--";
-
-    text(
-        "Last change: " + inactivityText,
-        20,
-        284
-    );
-
-
-    // ============================
-    // DIVIDER
-    // ============================
-
-    stroke(180);
-
-    line(390, 50, 390, 290);
-
-    noStroke();
-
-
-    // ============================
     // TIMERS
-    // ============================
 
-    fill(30);
+    fill(160);
+    textSize(16);
+    text("TIMERS", 410, 60);
 
-    textSize(18);
+    fill(230);
+    textSize(14);
 
-    text("TIMERS", 410, 65);
-
-    textSize(15);
+    text("Total water: " + seconds(totalWaterTime), 410, 85);
+    text("Actual wetting: " + seconds(wetTime), 410, 110);
+    text("Wetting water: " + seconds(wetWaterTime), 410, 135);
+    text("Actual rinsing: " + seconds(rinseTime), 410, 160);
+    text("Rinsing water: " + seconds(rinseWaterTime), 410, 185);
 
     text(
-        "Water running: " +
-        (totalWaterTime / 1000).toFixed(1) + " s",
+        "Scrubbing: " + seconds(latherElapsed) + " / 20 s",
         410,
-        92
+        210
     );
 
-    text(
-        "Actual wetting: " +
-        (wetTime / 1000).toFixed(1) + " s",
-        410,
-        117
-    );
+    text("Wasted time: " + seconds(wastedWaterTime), 410, 235);
+    text("No hands: " + seconds(noHandsTime), 410, 260);
 
-    text(
-        "Wetting water: " +
-        (wetWaterTime / 1000).toFixed(1) + " s",
-        410,
-        142
-    );
+    // WATER USAGE
 
-    text(
-        "Actual rinsing: " +
-        (rinseTime / 1000).toFixed(1) + " s",
-        410,
-        167
-    );
+    fill(160);
+    textSize(16);
+    text("WATER USAGE", 410, 290);
 
-    text(
-        "Rinsing water: " +
-        (rinseWaterTime / 1000).toFixed(1) + " s",
-        410,
-        192
-    );
+    fill(230);
+    textSize(14);
 
-    text(
-        "Scrubbing: " +
-        (latherTime() / 1000).toFixed(1) + " / 20 s",
-        410,
-        217
-    );
+    let used = totalWaterTime / 1000 * FLOW_RATE_LPS;
+    let wasted = wastedWaterTime / 1000 * FLOW_RATE_LPS;
 
-    text(
-        "Wasted time: " +
-        (wastedWaterTime / 1000).toFixed(1) + " s",
-        410,
-        242
-    );
+    let efficiency = 0;
 
-    text(
-        "No hands: " +
-        (noHandsTime / 1000).toFixed(1) + " s",
-        410,
-        267
-    );
+    if (totalWaterTime > 0) {
+        efficiency =
+            (totalWaterTime - wastedWaterTime) /
+            totalWaterTime * 100;
+    }
 
+    text("Water used: " + used.toFixed(2) + " L", 410, 315);
+    text("Water wasted: " + wasted.toFixed(2) + " L", 410, 335);
+    text("Efficiency: " + efficiency.toFixed(1) + "%", 410, 355);
 
-    // ============================
-    // WATER CONSUMPTION
-    // ============================
-
-    stroke(180);
-
-    line(20, 302, 780, 302);
-
-    noStroke();
-
-    fill(30);
-
-    textSize(15);
-
-    text(
-        "Used: " +
-        waterUsed().toFixed(2) + " L",
-        20,
-        327
-    );
-
-    fill(190, 55, 55);
-
-    text(
-        "Wasted: " +
-        waterWasted().toFixed(2) + " L",
-        270,
-        327
-    );
-
-    fill(25, 135, 75);
-
-    text(
-        "Efficiency: " +
-        waterEfficiency().toFixed(1) + "%",
-        530,
-        327
-    );
-
-
-    // ============================
     // CURRENT STATE
-    // ============================
 
-    stroke(180);
-
-    line(20, 342, 780, 342);
-
+    stroke(80);
+    strokeWeight(1);
+    line(20, 365, width - 20, 365);
     noStroke();
-
-    if (isErrorState()) {
-
-        fill(190, 45, 45);
-
-    }
-
-    else if (state === "DONE") {
-
-        fill(25, 150, 70);
-
-    }
-
-    else {
-
-        fill(25);
-
-    }
-
-    textSize(24);
-
-    text(
-        state,
-        20,
-        370
-    );
-
-    fill(30);
 
     textSize(16);
+    fill(160);
+    text("STATE:", 20, 390);
 
-    text(
-        stateMessage(),
-        20,
-        395
-    );
+    if (state === "DONE") {
+        fill(70, 220, 100);
+    } else if (
+        state === "NO_WATER" ||
+        state === "SHORT_WET" ||
+        state === "LONG_WET" ||
+        state === "NO_SOAP" ||
+        state === "SHORT_LATHER" ||
+        state === "LONG_RINSE"
+    ) {
+        fill(255, 100, 100);
+    } else {
+        fill(255);
+    }
 
+    text(state, 90, 390);
 
-    // ============================
+    fill(230);
+    textSize(14);
+    text(stateMessage(), 20, 412);
+
     // WARNINGS
-    // ============================
 
-    textSize(15);
-
-    if (noHandsWarning) {
-
-        fill(200, 65, 25);
-
-        text(
-            "WARNING: Water running without hands!",
-            20,
-            419
-        );
-    }
-
-    if (showSoapWarning()) {
-
-        fill(200, 65, 25);
-
-        text(
-            "WARNING: Not yet! Incorrect soap timing.",
-            20,
-            440
-        );
-    }
-
-
-    // ============================
-    // CONTROL MODE
-    // ============================
-
-    fill(100);
-
+    fill(255, 100, 100);
     textSize(12);
 
-    text(
-        KEYBOARD_TEST
-        ? "KEYBOARD TEST MODE"
-        : "MAKEY MAKEY MODE",
-        20,
-        468
-    );
+    if (noHandsWarning) {
+        text("WARNING: Water running without hands!", 20, 433);
+    }
 
-    text(
-        "R: Reset",
-        695,
-        468
-    );
+    if (millis() < soapWarningUntil) {
+        text("WARNING: Not time for soap yet!", 20, 449);
+    }
+
+    // CURRENT INPUT MODE
+
+    fill(140);
+    textSize(12);
+
+    if (KEYBOARD_TEST) {
+        text("KEYBOARD TEST MODE", 20, 470);
+    } else {
+        text("MAKEY MAKEY MODE", 20, 470);
+    }
+}
+
+function seconds(time) {
+    return (time / 1000).toFixed(2) + " s";
+}
+
+// RESET BUTTON
+
+function drawResetButton() {
+    stroke(150);
+    strokeWeight(1);
+    fill(60);
+
+    rect(650, 430, 130, 40, 6);
+
+    noStroke();
+    fill(255);
+    textSize(16);
+    textAlign(CENTER, CENTER);
+
+    text("RESET", 715, 450);
+
+    textAlign(LEFT, BASELINE);
+}
+
+// TOUCHSCREEN RESET INPUT
+
+function touchStarted() {
+    if (
+        touches.length > 0 &&
+        touches[0].x >= 650 &&
+        touches[0].x <= 780 &&
+        touches[0].y >= 430 &&
+        touches[0].y <= 470
+    ) {
+        resetMachine();
+        return false;
+    }
 }

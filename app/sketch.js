@@ -1,10 +1,33 @@
 
 function setup() {
-    createCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    let canvas = createCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
     textFont("monospace");
 
     stateStart = millis();
     lastUpdate = millis();
+
+    canvas.elt.style.touchAction = "none";
+
+    // Detect touchscreen presses on the reset button
+    canvas.elt.addEventListener("pointerdown", function(event) {
+        if (event.pointerType !== "touch") {
+            return;
+        }
+
+        let bounds = canvas.elt.getBoundingClientRect();
+
+        let x = (event.clientX - bounds.left) * width / bounds.width;
+        let y = (event.clientY - bounds.top) * height / bounds.height;
+
+        if (x >= 650 && x <= 780 &&
+            y >= 430 && y <= 470) {
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            resetMachine();
+        }
+    }, { passive: false });
 }
 
 function draw() {
@@ -254,19 +277,4 @@ function drawResetButton() {
     text("RESET", 715, 450);
 
     textAlign(LEFT, BASELINE);
-}
-
-// TOUCHSCREEN RESET INPUT
-
-function touchStarted() {
-    if (
-        touches.length > 0 &&
-        touches[0].x >= 650 &&
-        touches[0].x <= 780 &&
-        touches[0].y >= 430 &&
-        touches[0].y <= 470
-    ) {
-        resetMachine();
-        return false;
-    }
 }

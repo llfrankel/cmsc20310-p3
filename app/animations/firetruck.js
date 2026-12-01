@@ -108,35 +108,83 @@ const firetruckScene = {
   flameVis(fireOutProgress, threshold) {
     return constrain(1 - (fireOutProgress - threshold) / 0.22, 0, 1);
   },
-
-  drawFlame(x, y, s, vis) {
+drawFlame(x, y, s, vis) {
     if (vis <= 0) return;
 
     push();
+
     translate(x, y);
-    scale(s * lerp(0.65, 1, vis));
 
-    noStroke();
-    fill(255, 120, 20, 230 * vis);
-    beginShape();
-    vertex(0, -32);
-    bezierVertex(16, -22, 18, -6, 12, 8);
-    bezierVertex(20, 12, 16, 30, 0, 36);
-    bezierVertex(-15, 30, -18, 12, -10, 6);
-    bezierVertex(-20, -6, -16, -22, 0, -32);
-    endShape(CLOSE);
+    // Make the flames flicker.
+    const flicker =
+        1 + sin(frameCount * 0.16 + x) * 0.08;
 
-    fill(255, 210, 70, 230 * vis);
-    beginShape();
-    vertex(0, -20);
-    bezierVertex(8, -14, 10, -2, 6, 8);
-    bezierVertex(10, 16, 7, 24, 0, 28);
-    bezierVertex(-8, 24, -10, 14, -6, 6);
-    bezierVertex(-11, -2, -8, -12, 0, -20);
-    endShape(CLOSE);
+    scale(s * lerp(0.15, 1, vis) * flicker);
+
+    const ctx = drawingContext;
+
+    ctx.save();
+    ctx.globalAlpha *= vis;
+
+    // Outer orange flame.
+
+    ctx.fillStyle = "#ff7814";
+
+    ctx.beginPath();
+
+    ctx.moveTo(0, -32);
+
+    ctx.bezierCurveTo(
+        16, -22, 18, -6, 12, 8
+    );
+
+    ctx.bezierCurveTo(
+        20, 12, 16, 30, 0, 36
+    );
+
+    ctx.bezierCurveTo(
+        -15, 30, -18, 12, -10, 6
+    );
+
+    ctx.bezierCurveTo(
+        -20, -6, -16, -22, 0, -32
+    );
+
+    ctx.closePath();
+    ctx.fill();
+
+
+    // Inner yellow flame.
+
+    ctx.fillStyle = "#ffd246";
+
+    ctx.beginPath();
+
+    ctx.moveTo(0, -20);
+
+    ctx.bezierCurveTo(
+        8, -14, 10, -2, 6, 8
+    );
+
+    ctx.bezierCurveTo(
+        10, 16, 7, 24, 0, 28
+    );
+
+    ctx.bezierCurveTo(
+        -8, 24, -10, 14, -6, 6
+    );
+
+    ctx.bezierCurveTo(
+        -11, -2, -8, -12, 0, -20
+    );
+
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
 
     pop();
-  },
+},
 
   drawBackground() {
     background(188, 225, 255);

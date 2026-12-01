@@ -1,58 +1,39 @@
-// ================================
-// FILTERED SENSOR VALUES
-// ================================
 
+// Processed sensor values
 let hotWaterOn = false;
 let coldWaterOn = false;
 
-let W = false; // water running
-let P = false; // soap pressed
-let H = false; // hands detected
+let W = false;
+let P = false;
+let H = false;
 
-
-// ================================
-// RAW SENSOR VALUES
-// ================================
-
+// Raw faucet and soap inputs
 let rawHot = false;
 let rawCold = false;
 let rawSoap = false;
 
+// Input change timestamps
 let hotChanged = 0;
 let coldChanged = 0;
 let soapChanged = 0;
 
-
-// ================================
-// WATER ACTIVITY DETECTION
-// ================================
-
+// Water sensor activity
 let waterContact = false;
-
 let waterEvents = [];
-
 let lastWaterChange = -Infinity;
-
 let totalWaterEvents = 0;
 
 
-// ================================
-// FAUCET INPUTS
-// ================================
+// FAUCET INPUT
 
 function updateFaucetInput(code, pressed) {
-
     let now = performance.now();
 
-    // Physical switches are normally closed.
-    // Keyboard testing uses conventional controls.
-
-    let waterOn = KEYBOARD_TEST
-        ? pressed
-        : !pressed;
+    // Physical faucet contacts are normally closed.
+    // Keyboard testing uses conventional held keys.
+    let waterOn = KEYBOARD_TEST ? pressed : !pressed;
 
     if (code === HOT_WATER_KEY) {
-
         if (rawHot !== waterOn) {
             rawHot = waterOn;
             hotChanged = now;
@@ -60,7 +41,6 @@ function updateFaucetInput(code, pressed) {
     }
 
     if (code === COLD_WATER_KEY) {
-
         if (rawCold !== waterOn) {
             rawCold = waterOn;
             coldChanged = now;
@@ -69,145 +49,114 @@ function updateFaucetInput(code, pressed) {
 }
 
 
-// ================================
 // SOAP INPUT
-// ================================
 
 function updateSoapInput(pressed) {
-
     if (rawSoap !== pressed) {
-
         rawSoap = pressed;
         soapChanged = performance.now();
     }
 }
 
 
-// ================================
 // WATER CONTACT INPUT
-// ================================
 
 function updateWaterContact(pressed) {
-
-    // Ignore repeated keydown events
-    // when the circuit is already closed.
-
     if (waterContact === pressed) {
         return;
     }
 
-    let now = performance.now();
-
     waterContact = pressed;
+
+    let now = performance.now();
 
     if (now - lastWaterChange < WATER_DEBOUNCE) {
         return;
     }
 
-    // Both connection and disconnection
-    // count as activity events.
-
-    waterEvents.push(now);
-
     lastWaterChange = now;
 
+    waterEvents.push(now);
     totalWaterEvents++;
 }
 
 
-// ================================
 // HAND DETECTION
-// ================================
 
 function updateHandDetection(now) {
-
-    // In testing mode, hold SPACE
-    // to simulate hands under water.
-
     if (KEYBOARD_TEST) {
-
         H = waterContact;
-
         return;
     }
 
-    // Remove old connectivity events.
+    // Remove events outside the activity window.
+    waterEvents = waterEvents.filter(function(eventTime) {
+        return now - eventTime <= WATER_ACTIVITY_WINDOW;
+    });
 
-    waterEvents = waterEvents.filter(
-        t => now - t <= WATER_ACTIVITY_WINDOW
-    );
-
-    // No activity for one second:
-    // hands are considered removed.
-
+    // Hands are no longer detected after inactivity.
     if (now - lastWaterChange >= WATER_OFF_DELAY) {
-
         H = false;
         waterEvents = [];
-
+        return;
     }
 
-    // Multiple recent changes:
-    // hands are considered present.
-
-    else if (waterEvents.length >= WATER_MIN_EVENTS) {
-
+    // Enough contact changes indicate hand movement.
+    if (waterEvents.length >= WATER_MIN_EVENTS) {
         H = true;
-
     }
 }
 
 
-// ================================
-// KEYBOARD EVENTS
-// ================================
+// KEYBOARD INPUT
 
-document.addEventListener("keydown", event => {
-
+document.addEventListener("keydown", function(event) {
     let code = event.code;
 
     if (
         code === HOT_WATER_KEY ||
         code === COLD_WATER_KEY ||
         code === WATER_KEY ||
+        code === SOAP_KEY ||
         code === RESET_KEY
     ) {
         event.preventDefault();
     }
 
-    if (event.repeat) return;
+    if (event.repeat) {
+        return;
+    }
 
     if (
         code === HOT_WATER_KEY ||
         code === COLD_WATER_KEY
     ) {
-
         updateFaucetInput(code, true);
-
     }
 
     if (code === WATER_KEY) {
-
         updateWaterContact(true);
+    }
 
+    if (code === SOAP_KEY) {
+        updateSoapInput(true);
     }
 
     if (code === RESET_KEY) {
-
         resetMachine();
-
     }
 });
 
 
-document.addEventListener("keyup", event => {
-
+document.addEventListener("keyup", function(event) {
     let code = event.code;
 
     if (
         code === HOT_WATER_KEY ||
         code === COLD_WATER_KEY ||
-        code === WATER_KEY
+        code === WATER_KEY ||
+        code === SOAP_KEY ||
+        code === RESET_KEY
     ) {
         event.preventDefault();
     }
@@ -216,134 +165,76 @@ document.addEventListener("keyup", event => {
         code === HOT_WATER_KEY ||
         code === COLD_WATER_KEY
     ) {
-
         updateFaucetInput(code, false);
-
     }
 
     if (code === WATER_KEY) {
-
         updateWaterContact(false);
-
     }
-});
 
-
-// ================================
-// MOUSE EVENTS
-// ================================
-
-document.addEventListener("mousedown", event => {
-
-    if (event.button === SOAP_MOUSE_BUTTON) {
-
-        event.preventDefault();
-
-        updateSoapInput(true);
-
-    }
-});
-
-
-document.addEventListener("mouseup", event => {
-
-    if (event.button === SOAP_MOUSE_BUTTON) {
-
-        event.preventDefault();
-
+    if (code === SOAP_KEY) {
         updateSoapInput(false);
-
     }
 });
 
 
-// ================================
-// SENSOR UPDATE LOOP
-// ================================
+// UPDATE PROCESSED SENSOR VALUES
 
 function updateSensors() {
-
     let now = performance.now();
 
     if (now - hotChanged >= FAUCET_DEBOUNCE) {
-
         hotWaterOn = rawHot;
-
     }
 
     if (now - coldChanged >= FAUCET_DEBOUNCE) {
-
         coldWaterOn = rawCold;
-
     }
 
     if (now - soapChanged >= SOAP_DEBOUNCE) {
-
         P = rawSoap;
-
     }
 
-    // Either hot or cold water counts
-    // as water running.
-
+    // Water is on if either faucet is on.
     W = hotWaterOn || coldWaterOn;
 
     updateHandDetection(now);
 }
 
 
-// ================================
-// HAND SENSOR RESET
-// ================================
+// RESET HAND DETECTION
 
 function resetHandDetection() {
-
-    waterEvents = [];
-
-    lastWaterChange = -Infinity;
-
-    totalWaterEvents = 0;
-
     H = false;
+    waterEvents = [];
+    lastWaterChange = -Infinity;
+    totalWaterEvents = 0;
 }
 
 
-// ================================
-// DEBUGGING HELPERS
-// ================================
-
 function timeSinceWaterActivity() {
-
-    if (lastWaterChange === -Infinity) {
-
+    if (!Number.isFinite(lastWaterChange)) {
         return Infinity;
-
     }
 
     return performance.now() - lastWaterChange;
 }
 
 
-// ================================
-// WINDOW FOCUS
-// ================================
+// HANDLE LOSS OF WINDOW FOCUS
 
-window.addEventListener("blur", () => {
-
+window.addEventListener("blur", function() {
     rawSoap = false;
     soapChanged = performance.now();
 
     resetHandDetection();
 
     if (KEYBOARD_TEST) {
-
         rawHot = false;
         rawCold = false;
+        waterContact = false;
 
         hotChanged = performance.now();
         coldChanged = performance.now();
-
-        waterContact = false;
-
     }
 });

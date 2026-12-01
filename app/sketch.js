@@ -1,4 +1,6 @@
 
+let resetButton;
+
 function setup() {
     let canvas = createCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
     textFont("monospace");
@@ -6,36 +8,72 @@ function setup() {
     stateStart = millis();
     lastUpdate = millis();
 
-    canvas.elt.style.touchAction = "none";
+    // Create an actual HTML reset button.
+    resetButton = document.createElement("button");
 
-    // Detect touchscreen presses on the reset button
-    canvas.elt.addEventListener("pointerdown", function(event) {
-        if (event.pointerType !== "touch") {
-            return;
-        }
+    resetButton.textContent = "RESET";
+    resetButton.type = "button";
+    resetButton.tabIndex = -1;
 
-        let bounds = canvas.elt.getBoundingClientRect();
+    resetButton.style.position = "fixed";
+    resetButton.style.zIndex = "1000";
+    resetButton.style.backgroundColor = "#3c3c3c";
+    resetButton.style.color = "#ffffff";
+    resetButton.style.border = "1px solid #999999";
+    resetButton.style.borderRadius = "6px";
+    resetButton.style.fontFamily = "monospace";
+    resetButton.style.fontSize = "16px";
+    resetButton.style.cursor = "pointer";
+    resetButton.style.touchAction = "manipulation";
+    resetButton.style.boxSizing = "border-box";
+    resetButton.style.userSelect = "none";
 
-        let x = (event.clientX - bounds.left) * width / bounds.width;
-        let y = (event.clientY - bounds.top) * height / bounds.height;
+    document.body.appendChild(resetButton);
 
-        if (x >= 650 && x <= 780 &&
-            y >= 430 && y <= 470) {
+    // Works with touchscreen taps and mouse clicks.
+    resetButton.addEventListener("click", function(event) {
+        event.preventDefault();
 
-            event.preventDefault();
-            event.stopPropagation();
+        updateSensors();
+        resetMachine();
 
-            resetMachine();
-        }
-    }, { passive: false });
+        resetButton.blur();
+    });
+
+    // Keep the button aligned with the canvas.
+    positionResetButton();
 }
+
 
 function draw() {
     updateSensors();
     updateMachine();
     drawDebugger();
-    drawResetButton();
+
+    positionResetButton();
 }
+
+
+function positionResetButton() {
+    let canvas = document.querySelector("canvas");
+    let bounds = canvas.getBoundingClientRect();
+
+    let scaleX = bounds.width / DISPLAY_WIDTH;
+    let scaleY = bounds.height / DISPLAY_HEIGHT;
+
+    resetButton.style.left =
+        (bounds.left + 650 * scaleX) + "px";
+
+    resetButton.style.top =
+        (bounds.top + 430 * scaleY) + "px";
+
+    resetButton.style.width =
+        (130 * scaleX) + "px";
+
+    resetButton.style.height =
+        (40 * scaleY) + "px";
+}
+
 
 function drawSensor(label, active, x, y) {
     noStroke();
@@ -50,8 +88,14 @@ function drawSensor(label, active, x, y) {
 
     fill(230);
     textSize(14);
-    text(label + ": " + (active ? "ON" : "OFF"), x + 15, y);
+
+    text(
+        label + ": " + (active ? "ON" : "OFF"),
+        x + 15,
+        y
+    );
 }
+
 
 function stateMessage() {
     switch (state) {
@@ -105,14 +149,17 @@ function stateMessage() {
     }
 }
 
+
 function drawDebugger() {
     background(20);
 
     textAlign(LEFT, BASELINE);
     noStroke();
+
     fill(255);
     textSize(22);
     text("Handwashing Debugger", 20, 30);
+
 
     // SENSOR INDICATORS
 
@@ -127,6 +174,7 @@ function drawDebugger() {
     drawSensor("Raw water contact", waterContact, 25, 185);
     drawSensor("Hands detected (H)", H, 25, 210);
 
+
     // WATER SENSOR ACTIVITY
 
     fill(160);
@@ -136,20 +184,32 @@ function drawDebugger() {
     fill(230);
     textSize(14);
 
-    text("Recent changes: " + waterEvents.length, 20, 270);
-    text("Total changes: " + totalWaterEvents, 20, 290);
+    text(
+        "Recent changes: " + waterEvents.length,
+        20,
+        270
+    );
+
+    text(
+        "Total changes: " + totalWaterEvents,
+        20,
+        290
+    );
 
     let lastChange = timeSinceWaterActivity();
 
     if (Number.isFinite(lastChange)) {
         text(
-            "Last change: " + (lastChange / 1000).toFixed(2) + " s ago",
+            "Last change: " +
+            (lastChange / 1000).toFixed(2) +
+            " s ago",
             20,
             310
         );
     } else {
         text("Last change: None", 20, 310);
     }
+
 
     // TIMERS
 
@@ -167,13 +227,18 @@ function drawDebugger() {
     text("Rinsing water: " + seconds(rinseWaterTime), 410, 185);
 
     text(
-        "Scrubbing: " + seconds(latherElapsed) + " / 20 s",
+        "Scrubbing: " +
+        seconds(latherElapsed) +
+        " / " +
+        LATHER_TIME / 1000 +
+        " s",
         410,
         210
     );
 
     text("Wasted time: " + seconds(wastedWaterTime), 410, 235);
     text("No hands: " + seconds(noHandsTime), 410, 260);
+
 
     // WATER USAGE
 
@@ -184,8 +249,11 @@ function drawDebugger() {
     fill(230);
     textSize(14);
 
-    let used = totalWaterTime / 1000 * FLOW_RATE_LPS;
-    let wasted = wastedWaterTime / 1000 * FLOW_RATE_LPS;
+    let used =
+        totalWaterTime / 1000 * FLOW_RATE_LPS;
+
+    let wasted =
+        wastedWaterTime / 1000 * FLOW_RATE_LPS;
 
     let efficiency = 0;
 
@@ -195,15 +263,31 @@ function drawDebugger() {
             totalWaterTime * 100;
     }
 
-    text("Water used: " + used.toFixed(2) + " L", 410, 315);
-    text("Water wasted: " + wasted.toFixed(2) + " L", 410, 335);
-    text("Efficiency: " + efficiency.toFixed(1) + "%", 410, 355);
+    text(
+        "Water used: " + used.toFixed(2) + " L",
+        410,
+        315
+    );
+
+    text(
+        "Water wasted: " + wasted.toFixed(2) + " L",
+        410,
+        335
+    );
+
+    text(
+        "Efficiency: " + efficiency.toFixed(1) + "%",
+        410,
+        355
+    );
+
 
     // CURRENT STATE
 
     stroke(80);
     strokeWeight(1);
     line(20, 365, width - 20, 365);
+
     noStroke();
 
     textSize(16);
@@ -231,18 +315,28 @@ function drawDebugger() {
     textSize(14);
     text(stateMessage(), 20, 412);
 
+
     // WARNINGS
 
     fill(255, 100, 100);
     textSize(12);
 
     if (noHandsWarning) {
-        text("WARNING: Water running without hands!", 20, 433);
+        text(
+            "WARNING: Water running without hands!",
+            20,
+            433
+        );
     }
 
     if (millis() < soapWarningUntil) {
-        text("WARNING: Not time for soap yet!", 20, 449);
+        text(
+            "WARNING: Not time for soap yet!",
+            20,
+            449
+        );
     }
+
 
     // CURRENT INPUT MODE
 
@@ -256,25 +350,7 @@ function drawDebugger() {
     }
 }
 
+
 function seconds(time) {
     return (time / 1000).toFixed(2) + " s";
-}
-
-// RESET BUTTON
-
-function drawResetButton() {
-    stroke(150);
-    strokeWeight(1);
-    fill(60);
-
-    rect(650, 430, 130, 40, 6);
-
-    noStroke();
-    fill(255);
-    textSize(16);
-    textAlign(CENTER, CENTER);
-
-    text("RESET", 715, 450);
-
-    textAlign(LEFT, BASELINE);
 }
